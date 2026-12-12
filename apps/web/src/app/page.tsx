@@ -9,7 +9,7 @@ import type {
   EquityPoint,
   TradeMetrics,
 } from "@luxalgo/journal-core";
-import { dayKeyOf, relativeDrawdownCurve } from "@luxalgo/journal-core";
+import { dayKeyOf, relativeDrawdownCurve, winRateInterval } from "@luxalgo/journal-core";
 import { CurrencyNotice } from "@/components/currency-notice";
 import type { CurrencyScope } from "@/lib/currencies";
 import { CalendarPnl } from "@/components/calendar-pnl";
@@ -181,6 +181,7 @@ function DashboardContent({
   const { metrics: m, edgeScore } = data;
   if (!m || !edgeScore) return null;
   const currency = data.currencyScope.currency ?? "USD";
+  const winEvidence = winRateInterval(m.wins, m.closedTrades);
 
   if (m.totalTrades === 0)
     return query ? (
@@ -283,6 +284,11 @@ function DashboardContent({
                     <div>{m.wins} W</div>
                     <div>{m.breakevens} BE</div>
                     <div>{m.losses} L</div>
+                    {winEvidence && (
+                      <div className="mt-1" title="Approximate 95% Wilson interval, assuming independent trades with stable win probability. Not a profitability forecast.">
+                        95% interval: {fmtPercent(winEvidence.lower)}–{fmtPercent(winEvidence.upper)}
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>

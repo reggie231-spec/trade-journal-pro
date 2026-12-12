@@ -97,6 +97,7 @@ export interface TradingWindowStats {
   id: string;
   label: string;
   closedTrades: number;
+  wins: number;
   netPnl: number;
   winRate: number | null;
   expectancy: number | null;
@@ -129,6 +130,7 @@ export function summarizeTradingWindows(
       id: window.id,
       label: window.label,
       closedTrades: group.trades,
+      wins: valid.filter((trade) => trade.status === "win").length,
       netPnl: group.netPnl,
       winRate: group.winRate,
       expectancy: group.trades > 0 ? group.netPnl / group.trades : null,
