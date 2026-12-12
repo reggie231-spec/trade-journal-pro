@@ -281,21 +281,17 @@ function Reports() {
   const multi = (data?.currencies.length ?? 0) > 1;
   return (
     <div>
-      <FilterBar title="Reports" />
+      <FilterBar title="Performance" />
       <div className="space-y-4 p-4">
-        <AskJournal />
+        <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">Ask AI about your trading (optional)</summary><div className="mt-3"><AskJournal /></div></details>
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
               ["overview", "Overview"],
-              ["trends", "Performance trends"],
-              ["sessions", "Sessions & key times"],
-              ["what-if", "What-if review"],
-              ["backtest", "Historical research"],
-              ["explorer", "Trade explorer"],
-              ["breakdown", "Breakdowns"],
-              ["cross", "Cross-analysis"],
-              ["compare", "Compare groups"],
+              ["trends", "Trends"],
+              ["breakdown", "By strategy / symbol"],
+              ["sessions", "Sessions"],
+              ["backtest", "Backtesting"],
             ] as const
           ).map(([key, name]) => (
             <Button
@@ -308,6 +304,21 @@ function Reports() {
               {name}
             </Button>
           ))}
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            More analysis
+            <select aria-label="More analysis" className="h-8 rounded-md border bg-background px-2 text-sm"
+              value={["what-if", "explorer", "cross", "compare"].includes(mode) ? mode : ""}
+              onChange={event => {
+                const value = event.target.value;
+                if (value === "what-if" || value === "explorer" || value === "cross" || value === "compare") setMode(value);
+              }}>
+              <option value="" disabled>Choose…</option>
+              <option value="what-if">What-if review</option>
+              <option value="explorer">Trade explorer</option>
+              <option value="cross">Cross-analysis</option>
+              <option value="compare">Compare groups</option>
+            </select>
+          </label>
         </div>
         <div key={mode} className="journal-report-section space-y-4" data-report-section={mode}>
           {mode === "overview" ? (

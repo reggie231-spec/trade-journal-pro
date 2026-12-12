@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApi,postJson } from "@/lib/use-api";
 import { Button } from "./ui/button";
 import { Card,CardHeader,CardTitle,CardContent } from "./ui/card";
@@ -15,9 +15,14 @@ export function Mt5CloudConnect() {
   const [consent,setConsent]=useState(false);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
+  useEffect(() => {
+    if (!data?.accounts?.some(account => account.auto) || typeof refresh !== "function") return;
+    const timer = window.setInterval(refresh, 15000);
+    return () => window.clearInterval(timer);
+  }, [data?.accounts, refresh]);
   const submit=async (body:unknown) => {
     setBusy(true);setMessage("");
-    try { await postJson("/api/mt5/cloud",body); setPassword(""); setMessage("Request completed. Sync status is shown below.");refresh(); }
+    try { const result = await postJson<{ pending?: boolean; message?: string }>("/api/mt5/cloud",body); setPassword(""); setMessage(result.message ?? "Updated. See connection status below."); refresh(); }
     catch(e){setMessage(e instanceof Error?e.message:"Connection failed.");}
     finally{setBusy(false);}
   };
@@ -29,22 +34,22 @@ export function Mt5CloudConnect() {
       const a=document.createElement("a");a.href=url;a.download="mt5-broker-history.json";a.click();URL.revokeObjectURL(url);
     }catch(e){setMessage(e instanceof Error?e.message:"Export failed.");}
   };
-  return <Card><CardHeader><CardTitle>MT5 cloud login — investor access</CardTitle></CardHeader><CardContent className="space-y-3">
+  return <Card><CardHeader><CardTitle>Connect MetaTrader 5</CardTitle></CardHeader><CardContent className="space-y-3">
     <p className="text-sm text-muted-foreground">Connect without running a PC. Uses MetaApi, a third-party provider; subscription and request charges may apply. Only use an investor password. The journal never submits trading orders.</p>
-    {data?.configured===false && <p className="text-sm">Admin setup required: set METAAPI_TOKEN in Railway. <a className="underline" href="https://app.metaapi.cloud/" target="_blank" rel="noreferrer">MetaApi account</a></p>}
+    {data?.configured===false && <p className="text-sm">Cloud sync is not available yet. Contact the journal administrator or upload a statement instead.</p>}
     <form className="grid gap-2" onSubmit={e=>{e.preventDefault();void submit({action:"create",login,server,password,consent});}}>
       <label className="text-sm">MT5 login ID<Input required inputMode="numeric" value={login} onChange={e=>setLogin(e.target.value)}/></label>
       <label className="text-sm">Exact broker server<Input required value={server} onChange={e=>setServer(e.target.value)} placeholder="e.g. Exness-MT5Real..." /></label>
       <label className="text-sm">Investor password<Input required type="password" autoComplete="off" value={password} onChange={e=>setPassword(e.target.value)}/></label>
-      <label className="flex gap-2 text-xs"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>I authorize sharing these investor credentials with MetaApi and understand provider fees may apply.</label>
-      <Button type="submit" disabled={!data?.configured || busy || !consent || !login || !server || !password}>Connect MT5 cloud account</Button>
+      <label className="flex gap-2 text-xs"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>I authorize MetaApi to use these read-only credentials for ongoing automatic synchronization (every 5 minutes); provider charges may apply.</label>
+      <Button type="submit" disabled={!data?.configured || busy || !consent || !login || !server || !password}>{busy ? "Connecting…" : "Connect & sync"}</Button>
     </form>
     {(message||loadError)&&<p role="status" className="text-sm">{message||loadError}</p>}
     {data?.accounts?.map(a=><div key={a.id} className="space-y-2 rounded border p-3 text-sm">
-      <p className="font-medium">{a.name} · {a.server}</p><p>{a.lastSyncAt?"Last sync: "+a.lastSyncAt:"Not synchronized yet"}</p>
+      <p className="font-medium">{a.name} · {a.server}</p><p>{a.lastSyncAt?"Last sync: "+a.lastSyncAt:a.auto?"Connecting / awaiting first successful sync":"Not synchronized yet"}</p>
       {a.error&&<p className="text-destructive">{a.error}</p>}
       {a.snapshot&&<div className="space-y-1"><p>Balance: <MonetaryValue>{a.currency+" "+a.snapshot.balance}</MonetaryValue> · Equity: <MonetaryValue>{a.currency+" "+a.snapshot.equity}</MonetaryValue></p><p>{a.snapshot.dealCount} deals · {a.snapshot.orderCount} historical orders · {a.snapshot.cashCount} non-trade records</p><p>{a.snapshot.positions.length} open positions · {a.snapshot.pendingOrders.length} pending orders</p>{(a.snapshot.missingCommissionFields>0||a.snapshot.missingSwapFields>0)&&<p className="text-amber-500">Provider omitted commission or swap fields on some deals; check the broker statement.</p>}</div>}
-      <div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy} onClick={()=>void submit({action:"sync",id:a.id})}>Sync now</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>void submit({action:"auto",id:a.id,auto:!a.auto})}>{a.auto?"Stop automatic sync":"Enable 5-minute sync (provider usage)"}</Button><Button size="sm" variant="outline" onClick={()=>void download(a.id)}>Export broker records</Button></div>
+      <div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy} onClick={()=>void submit({action:"sync",id:a.id})}>Sync now</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>void submit({action:"auto",id:a.id,auto:!a.auto})}>{a.auto?"Pause sync":"Resume automatic sync"}</Button><Button size="sm" variant="outline" onClick={()=>void download(a.id)}>Export broker records</Button></div>
     </div>)}
     <p className="text-xs text-muted-foreground">History is paginated and open positions must reconcile before trades are saved. Cash records and orders are retained separately, not treated as trades. Full broker record export includes SL/TP and other fields returned by the provider. Stop automatic sync here; undeploy the account in MetaApi to stop provider hosting charges.</p>
   </CardContent></Card>;

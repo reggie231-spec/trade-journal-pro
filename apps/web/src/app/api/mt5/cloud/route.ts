@@ -7,7 +7,16 @@ export const GET = handler(() => ok({ configured: cloudConfigured(), accounts: c
 export const POST = handler(async (request: Request) => {
   requireValue(passwordConfigured(), "Set a journal password first.");
   const body = await request.json() as { action?: string; id?: string; auto?: boolean };
-  if (body.action === "create") return ok(await createCloudConnection(body));
+  if (body.action === "create") {
+    const connection = await createCloudConnection(body);
+    setCloudAuto(connection.id, true);
+    try {
+      await syncCloud(connection.id);
+      return ok({ ...connection, pending: false, message: "Account synchronized. Automatic sync is enabled." });
+    } catch {
+      return ok({ ...connection, pending: true, message: "Connection saved. Automatic sync is enabled; check the status below for any provider or history issues." });
+    }
+  }
   requireValue(typeof body.id === "string" && cloudConnections().some(a => a.id === body.id), "MT5 account not found.");
   if (body.action === "sync") return ok(await syncCloud(body.id));
   if (body.action === "auto") {

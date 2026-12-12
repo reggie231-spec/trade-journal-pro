@@ -33,19 +33,22 @@ import { HoverHint } from "./ui/tooltip";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/journal", label: "Daily journal", icon: NotebookPen },
   { href: "/trades", label: "Trades", icon: ListOrdered },
-  { href: "/reports", label: "Reports", icon: BarChart3 },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/journal", label: "Daily review", icon: NotebookPen },
+  { href: "/reports", label: "Performance", icon: BarChart3 },
+  { href: "/playbooks", label: "Strategies", icon: BookOpen },
+] as const;
+
+const NAV_MORE = [
   { href: "/prop-firms", label: "Prop firms", icon: Landmark },
   { href: "/notebook", label: "Notebook", icon: BookText },
-  { href: "/playbooks", label: "Playbooks", icon: BookOpen },
   { href: "/progress", label: "Progress", icon: ListChecks },
   { href: "/missed", label: "Missed trades", icon: BookmarkPlus },
 ] as const;
 
 const NAV_SETUP = [
-  { href: "/import", label: "Import", icon: Import },
+  { href: "/import", label: "Connect / import", icon: Import },
   { href: "/accounts", label: "Accounts", icon: Wallet },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
@@ -174,6 +177,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
           active={pathname.startsWith(href)}
         />
       ))}
+      <details className="mt-3 border-t pt-2" open={collapsed || NAV_MORE.some(item => pathname.startsWith(item.href)) || undefined}>
+        <summary className="cursor-pointer rounded-md px-2.5 py-2 text-xs text-muted-foreground hover:bg-accent" aria-label="More tools">
+          {collapsed ? "…" : "More tools"}
+        </summary>
+        {NAV_MORE.map(({ href, label, icon }) => (
+          <NavLink key={href} href={href === "/prop-firms" ? href : filterQuery.size ? `${href}?${filterQuery}` : href}
+            label={label} icon={icon} collapsed={collapsed} active={pathname.startsWith(href)} />
+        ))}
+      </details>
     </nav>
   );
   const footer = (

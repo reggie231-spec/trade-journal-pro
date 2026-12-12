@@ -88,9 +88,9 @@ function ImportView() {
   const router = useRouter();
   return (
     <div>
-      <FilterBar title="Import trades" />
+      <FilterBar title="Connect or import trades" />
       <div className="mx-auto max-w-3xl p-4">
-        <Tabs defaultValue="file">
+        <Tabs defaultValue="sync">
           <TabsList>
             <TabsTrigger value="file" className="max-sm:px-2 max-sm:text-xs">
               <FileUp className="mr-1.5 hidden h-4 w-4 min-[420px]:block" />
@@ -109,7 +109,14 @@ function ImportView() {
             <FileImport />
           </TabsContent>
           <TabsContent value="sync">
-            <div className="space-y-4"><Mt5CloudConnect /><Mt5Connect /><BrokerConnect /></div>
+            <div className="space-y-4">
+              <Mt5CloudConnect />
+              <BrokerConnect />
+              <details className="rounded-lg border p-3">
+                <summary className="cursor-pointer text-sm font-medium">Alternative: local MT5 terminal bridge</summary>
+                <div className="mt-3"><Mt5Connect /></div>
+              </details>
+            </div>
           </TabsContent>
           <TabsContent value="manual">
             <Card>

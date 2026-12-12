@@ -34,6 +34,7 @@ import { DashboardCustomizer } from "@/components/dashboard-customizer";
 import { DashboardSavedLayouts } from "@/components/dashboard-saved-layouts";
 import {
   DASHBOARD_LAYOUT_KEY,
+  essentialDashboardArrangement,
   balancedDashboardSpans,
   moveDashboardCard,
   normalizeArrangement,
@@ -100,7 +101,7 @@ const dropAnimation: DropAnimation = {
 export function DashboardLayout({ widgets }: { widgets: Widget[] }) {
   const idsKey = JSON.stringify(widgets.map((widget) => widget.id));
   const ids = useMemo(() => JSON.parse(idsKey) as string[], [idsKey]);
-  const initial = useMemo(() => normalizeArrangement(null, ids), [ids]);
+  const initial = useMemo(() => essentialDashboardArrangement(ids), [ids]);
   const [state, setState] = useState<DashboardPreferences>({ current: initial, layouts: {} });
   const stateRef = useRef(state);
   const [ready, setReady] = useState(false);
@@ -142,7 +143,8 @@ export function DashboardLayout({ widgets }: { widgets: Widget[] }) {
       // blocking until every card and chart has rendered.
       startTransition(() => {
         try {
-          const next = readDashboardPreferences(localStorage.getItem(DASHBOARD_LAYOUT_KEY), ids);
+          const saved = localStorage.getItem(DASHBOARD_LAYOUT_KEY);
+          const next = saved ? readDashboardPreferences(saved, ids) : { current: initial, layouts: {} };
           stateRef.current = next;
           setState(next);
           setError("");
@@ -161,7 +163,7 @@ export function DashboardLayout({ widgets }: { widgets: Widget[] }) {
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
-  }, [ids]);
+  }, [ids, initial]);
 
   function update(
     change: (previous: DashboardPreferences) => DashboardPreferences,
@@ -345,7 +347,7 @@ export function DashboardLayout({ widgets }: { widgets: Widget[] }) {
           onRestore={() =>
             update(
               (previous) => ({ ...previous, current: initial }),
-              "Original card order restored. All cards are shown.",
+              "Essential dashboard restored.",
             )
           }
         />
