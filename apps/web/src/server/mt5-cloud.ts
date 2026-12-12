@@ -60,10 +60,33 @@ export async function createCloudConnection(value: unknown) {
   });
   return { id };
 }
-const active = new Set<string>();
+// Shared across the route and instrumentation bundles in a single Node process.
+const runtime = globalThis as typeof globalThis & {
+  __journalMt5Active?: Set<string>;
+  __journalMt5Attempts?: Map<string, number>;
+};
+const active = runtime.__journalMt5Active ??= new Set<string>();
+const attempts = runtime.__journalMt5Attempts ??= new Map<string, number>();
+
+export function cloudSyncStatuses() {
+  return db.select({
+    id: accounts.id, name: accounts.name, archivedAt: accounts.archivedAt,
+    lastSyncAt: accounts.lastSyncAt,
+  }).from(accounts).where(eq(accounts.broker, "mt5-cloud")).all()
+    .filter(account => !account.archivedAt)
+    .map(account => ({
+      id: account.id,
+      name: account.name,
+      lastSyncAt: account.lastSyncAt,
+      auto: config(account.id).auto,
+      syncing: active.has(account.id),
+      error: getSetting("mt5-cloud-error:" + account.id) || null,
+    }));
+}
 export async function syncCloud(id: string) {
   requireValue(!active.has(id), "Sync already in progress.");
   active.add(id);
+  attempts.set(id, Date.now());
   try {
     const c = config(id);
     const a = db.select().from(accounts).where(eq(accounts.id,id)).get();
@@ -144,8 +167,13 @@ export function setCloudAuto(id:string, auto:boolean) {
 }
 export async function pollCloud() {
   if (!cloudConfigured()) return;
-  for (const account of cloudConnections()) {
+  for (const account of cloudSyncStatuses()) {
     if (!account.auto || active.has(account.id)) continue;
+    const lastAttempt = attempts.get(account.id) ?? 0;
+    const lastSuccess = account.lastSyncAt ? Date.parse(account.lastSyncAt) : 0;
+    // Retry initial provisioning once a minute; established accounts every five minutes.
+    const interval = account.lastSyncAt ? 300000 : 60000;
+    if (Date.now() - Math.max(lastAttempt, lastSuccess || 0) < interval) continue;
     try { await syncCloud(account.id); } catch { /* last error is stored, no credential logging */ }
   }
 }

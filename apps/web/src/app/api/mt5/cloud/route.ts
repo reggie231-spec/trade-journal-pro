@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { handler, ok, requireValue } from "@/server/api";
 import { passwordConfigured } from "@/server/auth";
 import { cloudConfigured, cloudConnections, createCloudConnection, setCloudAuto, syncCloud } from "@/server/mt5-cloud";
@@ -10,12 +11,12 @@ export const POST = handler(async (request: Request) => {
   if (body.action === "create") {
     const connection = await createCloudConnection(body);
     setCloudAuto(connection.id, true);
-    try {
-      await syncCloud(connection.id);
-      return ok({ ...connection, pending: false, message: "Account synchronized. Automatic sync is enabled." });
-    } catch {
-      return ok({ ...connection, pending: true, message: "Connection saved. Automatic sync is enabled; check the status below for any provider or history issues." });
-    }
+    // Persist the connection before responding. Initial history retrieval is not
+    // on the user's navigation critical path. The hosted poller retries after restart.
+    after(async () => {
+      try { await syncCloud(connection.id); } catch { /* syncCloud records the failure */ }
+    });
+    return ok({ ...connection, pending: true, message: "Connection saved. Importing trades automatically." });
   }
   requireValue(typeof body.id === "string" && cloudConnections().some(a => a.id === body.id), "MT5 account not found.");
   if (body.action === "sync") return ok(await syncCloud(body.id));

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useApi,postJson } from "@/lib/use-api";
 import { Button } from "./ui/button";
 import { Card,CardHeader,CardTitle,CardContent } from "./ui/card";
@@ -8,6 +9,7 @@ import { MonetaryValue } from "./privacy";
 
 interface CloudAccount { id:string; name:string; login:string; server:string; currency:string; auto:boolean; lastSyncAt:string|null; error:string|null; snapshot:{balance:number;equity:number;dealCount:number;orderCount:number;cashCount:number;missingCommissionFields:number;missingSwapFields:number;positions:unknown[];pendingOrders:unknown[]}|null }
 export function Mt5CloudConnect() {
+  const router = useRouter();
   const {data,refresh,error:loadError}=useApi<{configured:boolean;accounts:CloudAccount[]}>("/api/mt5/cloud");
   const [login,setLogin]=useState("");
   const [server,setServer]=useState("");
@@ -20,9 +22,19 @@ export function Mt5CloudConnect() {
     const timer = window.setInterval(refresh, 15000);
     return () => window.clearInterval(timer);
   }, [data?.accounts, refresh]);
-  const submit=async (body:unknown) => {
+  const submit=async (body: { action: string; [key: string]: unknown }) => {
     setBusy(true);setMessage("");
-    try { const result = await postJson<{ pending?: boolean; message?: string }>("/api/mt5/cloud",body); setPassword(""); setMessage(result.message ?? "Updated. See connection status below."); refresh(); }
+    try {
+      const result = await postJson<{ id?: string; pending?: boolean; message?: string }>("/api/mt5/cloud",body);
+      if (body.action === "create") {
+        if (!result.id) throw new Error("Connection could not be confirmed.");
+        setPassword("");
+        router.push("/?accounts=" + encodeURIComponent(result.id));
+        return;
+      }
+      setMessage(result.message ?? "Updated. See connection status below.");
+      refresh();
+    }
     catch(e){setMessage(e instanceof Error?e.message:"Connection failed.");}
     finally{setBusy(false);}
   };
@@ -35,9 +47,9 @@ export function Mt5CloudConnect() {
     }catch(e){setMessage(e instanceof Error?e.message:"Export failed.");}
   };
   return <Card><CardHeader><CardTitle>Connect MetaTrader 5</CardTitle></CardHeader><CardContent className="space-y-3">
-    <p className="text-sm text-muted-foreground">Connect without running a PC. Uses MetaApi, a third-party provider; subscription and request charges may apply. Only use an investor password. The journal never submits trading orders.</p>
+    <p className="text-sm text-muted-foreground">Enter your MT5 details once. We will open your dashboard and import trades automatically. Uses MetaApi; provider charges may apply. Investor password only.</p>
     {data?.configured===false && <p className="text-sm">Cloud sync is not available yet. Contact the journal administrator or upload a statement instead.</p>}
-    <form className="grid gap-2" onSubmit={e=>{e.preventDefault();void submit({action:"create",login,server,password,consent});}}>
+    <form className="grid gap-2" onSubmit={e=>{e.preventDefault();if (!busy) void submit({action:"create",login:login.trim(),server:server.trim(),password,consent});}}>
       <label className="text-sm">MT5 login ID<Input required inputMode="numeric" value={login} onChange={e=>setLogin(e.target.value)}/></label>
       <label className="text-sm">Exact broker server<Input required value={server} onChange={e=>setServer(e.target.value)} placeholder="e.g. Exness-MT5Real..." /></label>
       <label className="text-sm">Investor password<Input required type="password" autoComplete="off" value={password} onChange={e=>setPassword(e.target.value)}/></label>

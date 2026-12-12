@@ -34,6 +34,7 @@ import {
 import { FilterBar, useFilters } from "@/components/filter-bar";
 import { AddTradeDialog } from "@/components/add-trade-dialog";
 import { JournalDashboard } from "@/components/dashboard-layout";
+import { Mt5DashboardStatus } from "@/components/mt5-dashboard-status";
 import { MonetaryValue } from "@/components/privacy";
 import { Pnl } from "@/components/pnl";
 import { Badge } from "@/components/ui/badge";
@@ -93,12 +94,13 @@ export default function DashboardPage() {
 }
 
 function Dashboard() {
-  const { query } = useFilters();
+  const { query, accounts } = useFilters();
   const { data, loading, error, refresh } = useApi<StatsPayload>(`/api/stats?${query}`);
 
   return (
     <>
       <FilterBar title="Dashboard" actions={<AddTradeDialog onSaved={refresh} />} />
+      <Mt5DashboardStatus accountIds={accounts} onSynced={refresh} />
       <DashboardContent
         data={data}
         loading={loading}
@@ -187,7 +189,7 @@ function DashboardContent({
     return query ? (
       <div>
         <p className="p-12 text-center text-sm text-muted-foreground">
-          No trades match these filters. Clear or adjust Filters to see more results.
+          No trades to display yet. If you just connected MT5, history will appear after the first successful sync. Otherwise, adjust your filters.
         </p>
       </div>
     ) : (
