@@ -17,14 +17,14 @@ const object = (value: unknown): Record<string, unknown> => {
 };
 
 /** Full deal snapshot, not an incremental statement. Reject incomplete positions. */
-export function parseMt5History(value: unknown): Mt5History {
+export function parseMt5History(value: unknown, maxDeals = 20000): Mt5History {
   const body = object(value);
   const { login, server, currency, deals, ignored } = body;
   if (!digits(login) || typeof server !== "string" || !server.trim() || server.length > 200 ||
       typeof currency !== "string" || !/^[A-Z]{3,8}$/.test(currency) ||
-      !Array.isArray(deals) || deals.length > 20000 ||
+      !Array.isArray(deals) || deals.length > maxDeals ||
       typeof ignored !== "number" || !Number.isSafeInteger(ignored) || ignored < 0)
-    return fail("Invalid MT5 account or deal snapshot (maximum 20,000 deals).");
+    return fail("Invalid MT5 account or deal snapshot; safety limit exceeded.");
   const seen = new Set<string>();
   const parsed = deals.map((item) => {
     const d = object(item);

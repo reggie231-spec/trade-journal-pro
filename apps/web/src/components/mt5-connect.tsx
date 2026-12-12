@@ -35,7 +35,7 @@ export function Mt5Connect() {
           <Button disabled={busy || !name.trim() || !/^[A-Z]{3,8}$/.test(currency)} type="submit">Create connection</Button>
         </form>
         {(error || loadError) && <p role="alert" className="text-sm text-destructive">{error || loadError}</p>}
-        {data?.accounts.filter((account) => !account.archived).map((account) => (
+        {data?.accounts?.filter((account) => !account.archived).map((account) => (
           <div key={account.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-3 text-sm">
             <div><p className="font-medium">{account.name} · {account.currency}</p><p className="text-xs text-muted-foreground">ID: {account.id} · {account.enabled ? "Enabled" : "Revoked"} · {account.lastSyncAt ? "Last sync " + account.lastSyncAt : "Not synced"}</p></div>
             <div className="flex gap-2">

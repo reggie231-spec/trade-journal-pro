@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FileUp, Landmark, PencilLine } from "lucide-react";
 import { AccountPicker } from "@/components/account-picker";
 import { Mt5Connect } from "@/components/mt5-connect";
+import { Mt5CloudConnect } from "@/components/mt5-cloud-connect";
 import { ManualTradeEntry } from "@/components/manual-trade-entry";
 import { FilterBar } from "@/components/filter-bar";
 import { Badge } from "@/components/ui/badge";
@@ -108,7 +109,7 @@ function ImportView() {
             <FileImport />
           </TabsContent>
           <TabsContent value="sync">
-            <div className="space-y-4"><Mt5Connect /><BrokerConnect /></div>
+            <div className="space-y-4"><Mt5CloudConnect /><Mt5Connect /><BrokerConnect /></div>
           </TabsContent>
           <TabsContent value="manual">
             <Card>
