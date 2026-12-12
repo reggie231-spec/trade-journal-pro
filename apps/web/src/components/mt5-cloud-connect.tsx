@@ -6,7 +6,7 @@ import { Card,CardHeader,CardTitle,CardContent } from "./ui/card";
 import { Input } from "./ui/input";
 import { MonetaryValue } from "./privacy";
 
-interface CloudAccount { id:string; name:string; login:string; server:string; currency:string; auto:boolean; lastSyncAt:string|null; error:string|null; snapshot:{balance:number;equity:number;dealCount:number;orderCount:number;cashCount:number;positions:unknown[];pendingOrders:unknown[]}|null }
+interface CloudAccount { id:string; name:string; login:string; server:string; currency:string; auto:boolean; lastSyncAt:string|null; error:string|null; snapshot:{balance:number;equity:number;dealCount:number;orderCount:number;cashCount:number;missingCommissionFields:number;missingSwapFields:number;positions:unknown[];pendingOrders:unknown[]}|null }
 export function Mt5CloudConnect() {
   const {data,refresh,error:loadError}=useApi<{configured:boolean;accounts:CloudAccount[]}>("/api/mt5/cloud");
   const [login,setLogin]=useState("");
@@ -43,7 +43,7 @@ export function Mt5CloudConnect() {
     {data?.accounts?.map(a=><div key={a.id} className="space-y-2 rounded border p-3 text-sm">
       <p className="font-medium">{a.name} · {a.server}</p><p>{a.lastSyncAt?"Last sync: "+a.lastSyncAt:"Not synchronized yet"}</p>
       {a.error&&<p className="text-destructive">{a.error}</p>}
-      {a.snapshot&&<div className="space-y-1"><p>Balance: <MonetaryValue>{a.currency+" "+a.snapshot.balance}</MonetaryValue> · Equity: <MonetaryValue>{a.currency+" "+a.snapshot.equity}</MonetaryValue></p><p>{a.snapshot.dealCount} deals · {a.snapshot.orderCount} historical orders · {a.snapshot.cashCount} non-trade records</p><p>{a.snapshot.positions.length} open positions · {a.snapshot.pendingOrders.length} pending orders</p></div>}
+      {a.snapshot&&<div className="space-y-1"><p>Balance: <MonetaryValue>{a.currency+" "+a.snapshot.balance}</MonetaryValue> · Equity: <MonetaryValue>{a.currency+" "+a.snapshot.equity}</MonetaryValue></p><p>{a.snapshot.dealCount} deals · {a.snapshot.orderCount} historical orders · {a.snapshot.cashCount} non-trade records</p><p>{a.snapshot.positions.length} open positions · {a.snapshot.pendingOrders.length} pending orders</p>{(a.snapshot.missingCommissionFields>0||a.snapshot.missingSwapFields>0)&&<p className="text-amber-500">Provider omitted commission or swap fields on some deals; check the broker statement.</p>}</div>}
       <div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy} onClick={()=>void submit({action:"sync",id:a.id})}>Sync now</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>void submit({action:"auto",id:a.id,auto:!a.auto})}>{a.auto?"Stop automatic sync":"Enable 5-minute sync (provider usage)"}</Button><Button size="sm" variant="outline" onClick={()=>void download(a.id)}>Export broker records</Button></div>
     </div>)}
     <p className="text-xs text-muted-foreground">History is paginated and open positions must reconcile before trades are saved. Cash records and orders are retained separately, not treated as trades. Full broker record export includes SL/TP and other fields returned by the provider. Stop automatic sync here; undeploy the account in MetaApi to stop provider hosting charges.</p>

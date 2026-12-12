@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { accounts, db, executions } from "@/db";
 import { requireValue } from "./api";
@@ -47,7 +47,9 @@ export async function createCloudConnection(value: unknown) {
   const name = typeof b.name === "string" && b.name.trim() ? b.name.trim().slice(0,100) : "MT5 " + login;
   const existing = cloudConnections().find(a => a.login === login && a.server === server);
   if (existing) return { id: existing.id };
-  const transaction = createHash("sha256").update("journal-mt5:" + login + ":" + server).digest("hex").slice(0,32);
+  const transactionKey = "mt5-provision:" + createHash("sha256").update(login + ":" + server).digest("hex");
+  const transaction = getSetting(transactionKey) ?? randomBytes(16).toString("hex");
+  setSetting(transactionKey, transaction);
   const data = object(await request(provision, {method:"POST", headers:{"transaction-id":transaction}, body:JSON.stringify({login,server,password:b.password,name,platform:"mt5",type:"cloud-g2",magic:0,manualTrades:true})},201));
   const providerId = uuid(data.id);
   const id = newId();
@@ -98,12 +100,22 @@ export async function syncCloud(id: string) {
     }
     for (const group of new Set([...held.keys(),...actual.keys()]))
       requireValue(Math.abs((held.get(group) ?? 0) - (actual.get(group) ?? 0)) < 1e-8, "Open positions do not reconcile with deal history. Retry after broker activity settles; no trades saved.");
-    const equity = number(info.equity), balance = number(info.balance);
+    const finalInfo = object(await request(base + "/account-information"));
+    requireValue(finalInfo.investorMode === true && String(finalInfo.login) === c.login && finalInfo.balance === info.balance && finalInfo.currency === info.currency, "Account balance or identity changed during history retrieval; retry before saving.");
+    const equity = number(finalInfo.equity), balance = number(finalInfo.balance);
     const incoming = new Map(history.rows.map(r => [r.importMetadata!.id,r]));
-    const snapshot = { equity,balance,credit:number(info.credit),margin:number(info.margin),freeMargin:number(info.freeMargin),positions,pendingOrders,dealCount:deals.length,orderCount:orders.length,cashCount:cash.length,cashTotal,tradeDeals:history.rows.length,fetchedAt:end };
+    const snapshot = { equity,balance,credit:number(finalInfo.credit),margin:number(finalInfo.margin),freeMargin:number(finalInfo.freeMargin),positions,pendingOrders,dealCount:deals.length,orderCount:orders.length,cashCount:cash.length,cashTotal,tradeDeals:history.rows.length, missingCommissionFields: deals.filter(d => (d.type === "DEAL_TYPE_BUY" || d.type === "DEAL_TYPE_SELL") && d.commission === undefined).length, missingSwapFields: deals.filter(d => (d.type === "DEAL_TYPE_BUY" || d.type === "DEAL_TYPE_SELL") && d.swap === undefined).length, fetchedAt:end };
     const result = db.transaction(() => {
       const current = db.select().from(accounts).where(eq(accounts.id,id)).get();
       requireValue(current && !current.archivedAt && config(id).providerId === c.providerId, "Connection changed during sync.");
+      const previous = getSetting("mt5-cloud-raw:"+id);
+      if (previous) {
+        const prior = JSON.parse(previous) as { deals: Record<string,unknown>[]; orders: Record<string,unknown>[] };
+        for (const [oldRows,newRows] of [[prior.deals,deals],[prior.orders,orders]] as const) {
+          const ids = new Set(newRows.map(row=>row.id));
+          requireValue(oldRows.every(row=>ids.has(row.id)), "Previously retrieved broker records are missing. History may be incomplete; no trades saved.");
+        }
+      }
       const stored = db.select().from(executions).where(eq(executions.accountId,id)).all();
       requireValue(!stored.length || current.currency === currency,"Account currency changed; no trades saved.");
       for (const row of stored) {
@@ -114,7 +126,7 @@ export async function syncCloud(id: string) {
       db.update(accounts).set({currency}).where(eq(accounts.id,id)).run();
       const inserted = insertExecutions(id,history.rows,"sync",undefined,{preserveFees:true});
       requireValue(inserted.skipped === 0,"A deal could not be saved; no trades saved.");
-      setSetting("mt5-cloud-raw:"+id,JSON.stringify({deals,orders,positions,pendingOrders,account:info,fetchedAt:end}));
+      setSetting("mt5-cloud-raw:"+id,JSON.stringify({deals,orders,positions,pendingOrders,account:finalInfo,fetchedAt:end}));
       db.update(accounts).set({lastSyncAt:nowIso(),snapshotJson:JSON.stringify(snapshot)}).where(eq(accounts.id,id)).run();
       setSetting("mt5-cloud-error:"+id,"");
       return inserted;
