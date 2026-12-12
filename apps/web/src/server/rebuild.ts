@@ -21,6 +21,7 @@ export const rebuildAccount = (accountId: string): void => {
   const trips = buildRoundTrips(executionInputs, {
     method: account.profitCalcMethod as ProfitCalcMethod,
     multipliers: getMultipliers(),
+    captureExposure: false,
   });
   const obsolete = new Set(
     db

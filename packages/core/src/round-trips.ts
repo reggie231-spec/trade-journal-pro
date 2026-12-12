@@ -12,6 +12,8 @@ const FLAT_EPS = 1e-9;
 
 export interface BuildRoundTripsOptions {
   method?: ProfitCalcMethod;
+  /** Disable snapshots when materializing rows that do not persist exposure history. */
+  captureExposure?: boolean;
   /**
    * Per-symbol contract multiplier (futures point value, option contract size).
    * P&L for a matched chunk is (priceDiff × qty × multiplier). Defaults to 1.
@@ -127,8 +129,9 @@ const finalizeCycle = (
     closedAt: isOpen ? undefined : closedAt,
     quantity: cycle.entryQuantity,
     openQuantity: isOpen ? openQuantity : 0,
-    peakOpenQuantity: cycle.peakOpenQuantity,
-    positionExposure: cycle.positionExposure,
+    ...(cycle.positionExposure.length > 0
+      ? { peakOpenQuantity: cycle.peakOpenQuantity, positionExposure: cycle.positionExposure }
+      : {}),
     avgEntry: cycle.entryQuantity > 0 ? cycle.entryNotional / cycle.entryQuantity : 0,
     avgExit: cycle.exitQuantity > 0 ? cycle.exitNotional / cycle.exitQuantity : undefined,
     grossPnl: cycle.grossPnl,
@@ -240,7 +243,7 @@ export const buildRoundTrips = (
         if (isEntry) {
           const qty = Math.abs(signedQty);
           cycle.lots.push({ quantity: qty, price: execution.price });
-          recordExposure(cycle, execution.executedAt);
+          if (options.captureExposure !== false) recordExposure(cycle, execution.executedAt);
           cycle.entryQuantity += qty;
           cycle.entryNotional += qty * execution.price;
           cycle.fees += feeRemaining;
@@ -250,7 +253,7 @@ export const buildRoundTrips = (
           const openQty = openQuantityOf(cycle);
           const exitQty = Math.min(Math.abs(signedQty), openQty);
           const matchedNotional = consumeLots(cycle, exitQty, method);
-          recordExposure(cycle, execution.executedAt);
+          if (options.captureExposure !== false) recordExposure(cycle, execution.executedAt);
           const exitNotional = exitQty * execution.price;
           const chunkGross =
             execution.importMetadata?.reportedGrossPnl ??

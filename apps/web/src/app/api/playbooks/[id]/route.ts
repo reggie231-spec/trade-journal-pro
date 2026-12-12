@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db, playbooks, trades } from "@/db";
-import { bad, handler, ok } from "@/server/api";
+import { bad, handler, ok, RequestError } from "@/server/api";
+import { parsePlaybookInput } from "@/lib/playbook-input";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -8,7 +9,14 @@ export const PATCH = handler(async (request: Request, { params }: Params) => {
   const { id } = await params;
   const existing = db.select().from(playbooks).where(eq(playbooks.id, id)).get();
   if (!existing) return bad("Playbook not found", 404);
-  const body = (await request.json()) as { name?: string; description?: string; rules?: string[] };
+  const raw: unknown = await request.json();
+  let body;
+  try {
+    body = parsePlaybookInput(raw, false);
+  } catch (error) {
+    if (error instanceof RangeError) throw new RequestError(error.message);
+    throw error;
+  }
   db.update(playbooks)
     .set({
       name: body.name ?? existing.name,

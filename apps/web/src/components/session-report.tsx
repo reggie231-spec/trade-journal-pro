@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   TradingWindow,
   TradingWindowStats,
@@ -29,6 +29,38 @@ export function SessionReport({ query }: { query: string }) {
   const [end, setEnd] = useState("08:30");
   const [zone, setZone] = useState<string>("Africa/Lagos");
   const [custom, setCustom] = useState<{ start: string; end: string; zone: string } | null>(null);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("journal-key-time-v1");
+      if (!saved) return;
+      const value = JSON.parse(saved) as { start?: unknown; end?: unknown; zone?: unknown };
+      if (
+        typeof value.start !== "string" ||
+        typeof value.end !== "string" ||
+        typeof value.zone !== "string" ||
+        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.start) ||
+        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.end) ||
+        value.start === value.end ||
+        !SESSION_ZONES.some((choice) => choice.id === value.zone)
+      )
+        return;
+      setStart(value.start);
+      setEnd(value.end);
+      setZone(value.zone);
+      setCustom({ start: value.start, end: value.end, zone: value.zone });
+    } catch {
+      // A blocked or malformed browser preference must not stop the report.
+    }
+  }, []);
+  const applyCustom = (value: { start: string; end: string; zone: string } | null) => {
+    setCustom(value);
+    try {
+      if (value) localStorage.setItem("journal-key-time-v1", JSON.stringify(value));
+      else localStorage.removeItem("journal-key-time-v1");
+    } catch {
+      // The current report remains usable without browser storage.
+    }
+  };
   const params = new URLSearchParams(query);
   params.set("sessionTimestamp", timestamp);
   if (custom) {
@@ -71,7 +103,7 @@ export function SessionReport({ query }: { query: string }) {
           className="flex flex-wrap items-end gap-3 rounded-lg border p-3"
           onSubmit={(event) => {
             event.preventDefault();
-            if (start && end && start !== end) setCustom({ start, end, zone });
+            if (start && end && start !== end) applyCustom({ start, end, zone });
           }}
         >
           <label className="grid gap-1 text-xs font-medium">
@@ -112,13 +144,13 @@ export function SessionReport({ query }: { query: string }) {
             Analyze key time
           </Button>
           {custom && (
-            <Button type="button" size="sm" variant="outline" onClick={() => setCustom(null)}>
+            <Button type="button" size="sm" variant="outline" onClick={() => applyCustom(null)}>
               Clear key time
             </Button>
           )}
           <p className="basis-full text-xs text-muted-foreground">
             Custom windows include all weekdays and weekends. An end earlier than start spans
-            midnight. Settings apply to this report only.
+            midnight. Your last applied custom window is saved in this browser.
           </p>
         </form>
         {error ? (
