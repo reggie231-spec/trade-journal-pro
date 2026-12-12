@@ -6,6 +6,7 @@ import { deleteExecutionsForTrades, listExecutions } from "@/server/executions";
 import { nowIso } from "@/server/ids";
 import { getTradeByKey, rowToTrade } from "@/server/trades-query";
 import { getTimeZone } from "@/server/settings";
+import { tradeExposure } from "@/server/trade-exposure";
 
 type Params = { params: Promise<{ key: string }> };
 
@@ -21,6 +22,7 @@ export const GET = handler(async (_request: Request, { params }: Params) => {
       ...row,
       status: trade.status,
       riskAmount: tradeRisk(trade),
+      ...tradeExposure(trade),
       realizedR: tradeR(trade),
       plannedR: plannedR(trade),
       contractMultiplier: trade.contractMultiplier ?? null,

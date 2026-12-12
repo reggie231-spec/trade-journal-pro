@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { postJson, useApi } from "@/lib/use-api";
+import { STRATEGY_TEMPLATES } from "@/lib/strategy-templates";
 
 interface Playbook {
   id: string;
@@ -61,6 +62,30 @@ function Playbooks() {
           </Button>
         }
       />
+      <div className="space-y-2 px-4 pt-4">
+        <p className="text-sm font-medium">Optional strategy templates</p>
+        <p className="text-xs text-muted-foreground">
+          Start blank or load a checklist, edit it, then save only if you want to use it.
+          CRT / DOL is entirely optional.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {STRATEGY_TEMPLATES.map((template) => (
+            <Button
+              key={template.name}
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setName(template.name);
+                setDescription(template.description);
+                setRules(template.rules.join("\n"));
+                setOpen(true);
+              }}
+            >
+              {template.name}
+            </Button>
+          ))}
+        </div>
+      </div>
       <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-3">
         {data?.playbooks.length === 0 && (
           <p className="col-span-full py-16 text-center text-sm text-muted-foreground">
