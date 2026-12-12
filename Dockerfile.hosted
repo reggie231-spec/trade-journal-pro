@@ -1,0 +1,22 @@
+# Hosted, single-instance release: verify core and web before packaging.
+FROM node:22-slim AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN corepack enable
+WORKDIR /repo
+COPY . .
+RUN pnpm install --frozen-lockfile
+RUN pnpm typecheck && pnpm test && node scripts/check-licenses.mjs
+RUN pnpm -r --filter "./packages/*" build && pnpm build
+
+FROM node:22-slim AS runner
+RUN apt-get update && apt-get install -y --no-install-recommends gosu ca-certificates && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production JOURNAL_DATA_DIR=/data JOURNAL_HOSTED=1 HOSTNAME=0.0.0.0 PORT=3000
+WORKDIR /app
+COPY --from=builder /repo/apps/web/.next/standalone ./
+COPY --from=builder /repo/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder /repo/apps/web/public ./apps/web/public
+COPY scripts/hosted-start.sh /usr/local/bin/hosted-start
+RUN chmod 755 /usr/local/bin/hosted-start && mkdir -p /data && chown -R node:node /app /data
+VOLUME /data
+EXPOSE 3000
+ENTRYPOINT ["/usr/local/bin/hosted-start"]

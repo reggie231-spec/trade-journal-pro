@@ -56,3 +56,15 @@ Create a local, git-ignored env file with a strong unique `JOURNAL_PASSWORD`, a 
 Development candidate only, not a production release. Full dependency installation, Vitest, TypeScript, formatting, browser checks and production build must pass before release. Compensated summation reduces accumulation error; prices, individual fill arithmetic and SQLite REAL are still binary floating point, not exact decimal accounting. No full decimal schema migration is included. Peak fixed-stop exposure uses remaining entry cost basis, not actual historical stop changes or mark-to-market losses. AI requires the existing provider configuration and may incur provider charges; it cannot reconstruct facts that were never recorded. The app is a journal/research tool, not a trading signal service.
 
 The upstream README, original documentation and MIT license remain available.
+
+## Railway web deployment
+
+Use the repository root and the integration branch until release validation is complete. `railway.json` selects `Dockerfile.hosted`, which runs typecheck, the Vitest suite and license checks before production packaging. Formatting and browser smoke tests remain separate release checks.
+
+1. Connect the GitHub repository and select `integration/core-upgrades` as the source branch. Do not use main until the integration PR is approved.
+2. Attach one persistent volume mounted at `/data` **before** starting the service. Keep one replica. Set up backups before importing real trades.
+3. In Railway Variables, set `JOURNAL_PASSWORD` to a unique password of at least 16 characters and both `JOURNAL_SESSION_SECRET` and `JOURNAL_SECRET` to separate, stable random strings of at least 32 characters. Configure directly in Railway, not in source code or chat. For an existing database preserve the original encryption key instead of rotating it blindly.
+4. Deploy. The startup script fails closed if the volume or credentials are missing and drops root privileges after preparing the mounted directory. If the service cannot write existing files, inspect ownership without deleting or reinitializing the database.
+5. Generate an HTTPS domain, check `/api/health`, verify unauthenticated requests cannot read journal data, log in with the configured password, load disposable demo data, and test that a restart preserves it. Enable appropriate ingress rate limits and backups. This remains a single-user app, not a public multi-user product.
+
+A hosted build that fails is not a successful release. Inspect build logs and correct the source before retrying. Never use temporary filesystem storage for real journal data.
