@@ -42,7 +42,7 @@ export function Mt5CloudConnect() {
       <label className="text-sm">Exact broker server<Input required value={server} onChange={e=>setServer(e.target.value)} placeholder="e.g. Exness-MT5Real..." /></label>
       <label className="text-sm">Investor password<Input required type="password" autoComplete="off" value={password} onChange={e=>setPassword(e.target.value)}/></label>
       <label className="flex gap-2 text-xs"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>I authorize MetaApi to use these read-only credentials for ongoing automatic synchronization (every 5 minutes); provider charges may apply.</label>
-      <Button type="submit" disabled={!data?.configured || busy || !consent || !login || !server || !password}>{busy ? "Connecting…" : "Connect & sync"}</Button>
+      <Button type="submit" disabled={!data?.configured || busy || !consent || !login || !server || !password}>{busy ? "Connecting…" : "Connect MT5 & sync"}</Button>
     </form>
     {(message||loadError)&&<p role="status" className="text-sm">{message||loadError}</p>}
     {data?.accounts?.map(a=><div key={a.id} className="space-y-2 rounded border p-3 text-sm">

@@ -17,6 +17,8 @@ vi.mock("@/lib/use-api", () => ({
   useApi: (url: string) =>
     url === "/api/brokers"
       ? { data: { brokers: listBrokers() } }
+      : url.startsWith("/api/mt5/")
+      ? { data: { configured: false, accounts: [] } }
       : {
           data: state.settingsError ? undefined : { importTimeZone: state.zone },
           error: state.settingsError,

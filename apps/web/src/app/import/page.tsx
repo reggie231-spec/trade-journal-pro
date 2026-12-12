@@ -728,7 +728,7 @@ function BrokerConnect() {
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const broker = data?.brokers.find((b) => b.id === brokerId) ?? null;
+  const broker = data?.brokers?.find((b) => b.id === brokerId) ?? null;
 
   const connect = async () => {
     if (!broker) return;
@@ -776,7 +776,7 @@ function BrokerConnect() {
               <SelectValue placeholder="Choose a broker" />
             </SelectTrigger>
             <SelectContent>
-              {data?.brokers.map((b) => (
+              {data?.brokers?.map((b) => (
                 <SelectItem key={b.id} value={b.id}>
                   {b.displayName}
                 </SelectItem>

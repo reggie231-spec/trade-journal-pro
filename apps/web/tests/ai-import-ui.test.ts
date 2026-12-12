@@ -29,7 +29,11 @@ vi.mock("@/lib/use-api", () => ({
               anthropic: { configured: false, model: "claude-opus-5", source: null },
             },
           }
-        : { formats: [] },
+        : url === "/api/brokers"
+          ? { brokers: [] }
+          : url.startsWith("/api/mt5/")
+            ? { configured: false, accounts: [] }
+            : { formats: [] },
   }),
 }));
 const { default: ImportPage } = await import("../src/app/import/page");
@@ -50,8 +54,17 @@ afterEach(async () => {
   container.remove();
   vi.restoreAllMocks();
 });
-const render = () =>
-  act(async () => root.render(createElement(TooltipProvider, null, createElement(ImportPage))));
+const render = async () => {
+  await act(async () => root.render(createElement(TooltipProvider, null, createElement(ImportPage))));
+  // Broker sync is now the default; explicitly select the statement-upload workflow.
+  const tab = Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]')).find(
+    (element) => element.textContent?.trim() === "File upload",
+  )!;
+  await act(async () => {
+    tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    tab.focus();
+  });
+};
 const button = (name: string) =>
   Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(
     (b) => b.textContent === name,
