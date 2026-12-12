@@ -4,11 +4,13 @@
 
 <br/>
 
-# Trade Journal
+# Trade Journal Pro
+
+> Independent development fork of LuxAlgo Trade Journal. See [the integration and release guide](docs/pro-release.md) for the new features, testing and safe deployment instructions. The original upstream documentation below is retained for reference.
 
 Broker sync, deep analytics, a P&L calendar, trade replay, prop firm tracking, daily journaling with voice dictation, and AI reflection. Run it locally, or use it free inside LuxAlgo.
 
-Trade Journal is a [LuxAlgo](https://luxalgo.com) open-source project.
+The upstream Trade Journal is a [LuxAlgo](https://luxalgo.com) open-source project; this fork is not an official LuxAlgo product.
 
 [![npm](https://img.shields.io/npm/v/@luxalgo/journal-core?label=npm&color=white)](https://www.npmjs.com/package/@luxalgo/journal-core)
 [![License](https://img.shields.io/badge/license-MIT-white)](LICENSE)

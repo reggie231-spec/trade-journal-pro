@@ -34,21 +34,40 @@ function Playbooks() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [rules, setRules] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  const create = async () => {
-    await postJson("/api/playbooks", {
-      name,
-      description,
-      rules: rules
-        .split("\n")
-        .map((rule) => rule.trim())
-        .filter(Boolean),
-    });
-    setOpen(false);
-    setName("");
-    setDescription("");
-    setRules("");
-    refresh();
+  const begin = (playbook?: Playbook) => {
+    setEditingId(playbook?.id ?? null);
+    setName(playbook?.name ?? "");
+    setDescription(playbook?.description ?? "");
+    setRules(playbook?.rules.join("\n") ?? "");
+    setError("");
+    setOpen(true);
+  };
+
+  const save = async () => {
+    setError("");
+    setSaving(true);
+    try {
+      const payload = {
+        name: name.trim(),
+        description: description.trim(),
+        rules: [...new Set(rules.split("\n").map((rule) => rule.trim()).filter(Boolean))],
+      };
+      await postJson(
+        editingId ? `/api/playbooks/${editingId}` : "/api/playbooks",
+        payload,
+        editingId ? "PATCH" : "POST",
+      );
+      setOpen(false);
+      refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save playbook.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -56,7 +75,7 @@ function Playbooks() {
       <FilterBar
         title="Playbooks"
         actions={
-          <Button size="sm" onClick={() => setOpen(true)}>
+          <Button size="sm" onClick={() => begin()}>
             <Plus />
             New playbook
           </Button>
@@ -75,6 +94,8 @@ function Playbooks() {
               variant="outline"
               size="sm"
               onClick={() => {
+                setEditingId(null);
+                setError("");
                 setName(template.name);
                 setDescription(template.description);
                 setRules(template.rules.join("\n"));
@@ -101,6 +122,9 @@ function Playbooks() {
               </CardTitle>
               <div className="ml-auto flex shrink-0 items-center gap-2">
                 <span className="text-xs text-muted-foreground">{playbook.tradeCount} trades</span>
+                <Button variant="outline" size="sm" onClick={() => begin(playbook)}>
+                  Edit
+                </Button>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -143,7 +167,7 @@ function Playbooks() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>New playbook</DialogTitle>
+            <DialogTitle>{editingId ? "Edit playbook" : "New playbook"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <Input
@@ -164,8 +188,16 @@ function Playbooks() {
               }
               className="min-h-32"
             />
-            <Button onClick={create} disabled={!name}>
-              Create
+            {editingId && (
+              <p className="text-xs text-muted-foreground">
+                Rule assessments use exact rule text. Renaming or removing a rule can change
+                historical adherence reports; create a separate playbook for a materially new
+                strategy version.
+              </p>
+            )}
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <Button onClick={save} disabled={!name.trim() || saving}>
+              {saving ? "Saving…" : editingId ? "Save changes" : "Create"}
             </Button>
           </div>
         </DialogContent>
