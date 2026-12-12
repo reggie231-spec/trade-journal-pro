@@ -17,6 +17,5 @@ COPY --from=builder /repo/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder /repo/apps/web/public ./apps/web/public
 COPY scripts/hosted-start.sh /usr/local/bin/hosted-start
 RUN chmod 755 /usr/local/bin/hosted-start && mkdir -p /data && chown -R node:node /app /data
-VOLUME /data
 EXPOSE 3000
 ENTRYPOINT ["/usr/local/bin/hosted-start"]
