@@ -17,6 +17,7 @@ import { AskJournal } from "@/components/ask-journal";
 import { ReportOverview } from "@/components/report-overview";
 import { SessionReport } from "@/components/session-report";
 import { WhatIfReport } from "@/components/what-if-report";
+import { BacktestReport } from "@/components/backtest-report";
 import { MonetaryValue, usePrivacy } from "@/components/privacy";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -268,7 +269,7 @@ export default function ReportsPage() {
 function Reports() {
   const { query, values } = useFilters();
   const [mode, setMode] = useState<
-      "overview" | "trends" | "explorer" | "breakdown" | "cross" | "compare" | "sessions" | "what-if"
+      "overview" | "trends" | "explorer" | "breakdown" | "cross" | "compare" | "sessions" | "what-if" | "backtest"
     >("overview"),
     [primary, setPrimary] = useState<Dimension>("symbol"),
     [secondary, setSecondary] = useState<Dimension>("weekday");
@@ -290,6 +291,7 @@ function Reports() {
               ["trends", "Performance trends"],
               ["sessions", "Sessions & key times"],
               ["what-if", "What-if review"],
+              ["backtest", "Historical research"],
               ["explorer", "Trade explorer"],
               ["breakdown", "Breakdowns"],
               ["cross", "Cross-analysis"],
@@ -310,6 +312,8 @@ function Reports() {
         <div key={mode} className="journal-report-section space-y-4" data-report-section={mode}>
           {mode === "overview" ? (
             <ReportOverview query={query} filters={values} />
+          ) : mode === "backtest" ? (
+            <BacktestReport />
           ) : mode === "what-if" ? (
             <WhatIfReport key={query} query={query} />
           ) : mode === "sessions" ? (
