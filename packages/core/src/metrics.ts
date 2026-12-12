@@ -1,6 +1,7 @@
 import type { AnnotatedTrade } from "./types";
 import { dailyStats, drawdown, equityCurve, type DayStats, type EquityPoint } from "./equity";
 import { tradeR } from "./analysis";
+import { compensatedSum } from "./numeric";
 
 export interface MetricsOptions {
   timeZone?: string;
@@ -53,7 +54,7 @@ export interface TradeMetrics {
 }
 
 const mean = (values: number[]): number | null =>
-  values.length === 0 ? null : values.reduce((total, v) => total + v, 0) / values.length;
+  values.length === 0 ? null : compensatedSum(values, (v) => v) / values.length;
 
 /** Realized R multiple: net P&L over the dollar risk implied by the annotated stop. */
 export const realizedR = (trade: AnnotatedTrade): number | null => {
@@ -82,8 +83,8 @@ const metricsFromOverview = (
   const losses = closed.filter((t) => t.status === "loss");
   const breakevens = closed.filter((t) => t.status === "breakeven");
 
-  const grossProfit = closed.reduce((total, t) => total + Math.max(0, t.netPnl), 0);
-  const grossLoss = closed.reduce((total, t) => total - Math.min(0, t.netPnl), 0);
+  const grossProfit = compensatedSum(closed, (t) => Math.max(0, t.netPnl));
+  const grossLoss = compensatedSum(closed, (t) => -Math.min(0, t.netPnl));
 
   const winningDays = days.filter((d) => d.netPnl > 0).length;
 
@@ -102,13 +103,13 @@ const metricsFromOverview = (
 
   const dd = drawdown(curve, options.initialBalance ?? 0);
 
-  const netPnl = closed.reduce((total, t) => total + t.netPnl, 0);
+  const netPnl = compensatedSum(closed, (t) => t.netPnl);
   const avgWin = mean(wins.map((t) => t.netPnl));
   const avgLoss = mean(losses.map((t) => Math.abs(t.netPnl)));
   const winRate = closed.length > 0 ? wins.length / closed.length : null;
 
   const dayProfits = days.filter((d) => d.netPnl > 0).map((d) => d.netPnl);
-  const totalDayProfit = dayProfits.reduce((total, v) => total + v, 0);
+  const totalDayProfit = compensatedSum(dayProfits, (v) => v);
 
   const rMultiples = trades.map((trade) => realizedR(trade)).filter((r): r is number => r !== null);
 
@@ -120,8 +121,8 @@ const metricsFromOverview = (
     losses: losses.length,
     breakevens: breakevens.length,
     netPnl,
-    grossPnl: closed.reduce((total, t) => total + t.grossPnl, 0),
-    fees: closed.reduce((total, t) => total + t.fees, 0),
+    grossPnl: compensatedSum(closed, (t) => t.grossPnl),
+    fees: compensatedSum(closed, (t) => t.fees),
     winRate,
     dayWinRate: days.length > 0 ? winningDays / days.length : null,
     tradingDays: days.length,
@@ -136,7 +137,7 @@ const metricsFromOverview = (
     maxWinStreak,
     maxLossStreak,
     currentStreak: run,
-    totalVolume: trades.reduce((total, t) => total + t.quantity, 0),
+    totalVolume: compensatedSum(trades, (t) => t.quantity),
     avgDurationMs: mean(
       closed.map((t) => t.durationMs).filter((d): d is number => d !== undefined),
     ),

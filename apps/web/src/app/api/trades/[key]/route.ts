@@ -1,4 +1,4 @@
-import { tradeRisk, tradeR, plannedR } from "@luxalgo/journal-core";
+import { tradeRisk, tradeR, plannedR, reviewFlags } from "@luxalgo/journal-core";
 import { eq } from "drizzle-orm";
 import { db, trades, playbooks, accounts } from "@/db";
 import { bad, handler, ok, requireValue } from "@/server/api";
@@ -23,6 +23,7 @@ export const GET = handler(async (_request: Request, { params }: Params) => {
       status: trade.status,
       riskAmount: tradeRisk(trade),
       ...tradeExposure(trade),
+      reviewFlags: reviewFlags(trade),
       realizedR: tradeR(trade),
       plannedR: plannedR(trade),
       contractMultiplier: trade.contractMultiplier ?? null,

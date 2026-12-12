@@ -1,5 +1,6 @@
 import type { RoundTrip } from "./types";
 import { dayKeyOf } from "./time";
+import { CompensatedSum } from "./numeric";
 
 export interface EquityPoint {
   /** ISO timestamp (trade close) or day key, depending on the curve. */
@@ -28,16 +29,17 @@ const closedByCloseTime = (trades: RoundTrip[]): RoundTrip[] =>
 
 /** Trade-level equity curve: cumulative net P&L at each trade close. */
 export const equityCurve = (trades: RoundTrip[]): EquityPoint[] => {
-  let cum = 0;
-  return closedByCloseTime(trades).map((trade) => {
-    cum += trade.netPnl;
-    return { t: trade.closedAt!, cumNetPnl: cum };
-  });
+  const cum = new CompensatedSum();
+  return closedByCloseTime(trades).map((trade) => ({
+    t: trade.closedAt!,
+    cumNetPnl: cum.add(trade.netPnl),
+  }));
 };
 
 /** Per-day realized stats, keyed "YYYY-MM-DD" in the given timezone. */
 export const dailyStats = (trades: RoundTrip[], timeZone = "UTC"): DayStats[] => {
   const days = new Map<string, DayStats>();
+  const sums = new Map<string, { net: CompensatedSum; gross: CompensatedSum; fees: CompensatedSum; volume: CompensatedSum }>();
   for (const trade of closedByCloseTime(trades)) {
     const date = dayKeyOf(trade.closedAt!, timeZone);
     let day = days.get(date);
@@ -54,12 +56,19 @@ export const dailyStats = (trades: RoundTrip[], timeZone = "UTC"): DayStats[] =>
         volume: 0,
       };
       days.set(date, day);
+      sums.set(date, {
+        net: new CompensatedSum(),
+        gross: new CompensatedSum(),
+        fees: new CompensatedSum(),
+        volume: new CompensatedSum(),
+      });
     }
-    day.netPnl += trade.netPnl;
-    day.grossPnl += trade.grossPnl;
-    day.fees += trade.fees;
+    const sum = sums.get(date)!;
+    day.netPnl = sum.net.add(trade.netPnl);
+    day.grossPnl = sum.gross.add(trade.grossPnl);
+    day.fees = sum.fees.add(trade.fees);
     day.trades += 1;
-    day.volume += trade.quantity;
+    day.volume = sum.volume.add(trade.quantity);
     if (trade.status === "win") day.wins += 1;
     else if (trade.status === "loss") day.losses += 1;
     else day.breakevens += 1;
@@ -74,11 +83,8 @@ export const dailyCumulative = (trades: RoundTrip[], timeZone = "UTC"): EquityPo
 
 /** Daily totals are already ordered by date. */
 export const dailyCumulativeFromDays = (days: DayStats[]): EquityPoint[] => {
-  let cum = 0;
-  return days.map((day) => {
-    cum += day.netPnl;
-    return { t: day.date, cumNetPnl: cum };
-  });
+  const cum = new CompensatedSum();
+  return days.map((day) => ({ t: day.date, cumNetPnl: cum.add(day.netPnl) }));
 };
 
 export interface DrawdownStats {
@@ -158,9 +164,6 @@ export const intradayCurve = (
     }
   }
   events.sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  let cum = 0;
-  return events.map((event) => {
-    cum += event.pnl;
-    return { t: event.t, cumNetPnl: cum };
-  });
+  const cum = new CompensatedSum();
+  return events.map((event) => ({ t: event.t, cumNetPnl: cum.add(event.pnl) }));
 };

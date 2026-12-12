@@ -47,6 +47,7 @@ interface TradeDetail {
   riskAmount: number | null;
   peakOpenQuantity: number | null;
   peakFixedStopRisk: number | null;
+  reviewFlags: { id: string; message: string }[];
   realizedR: number | null;
   plannedR: number | null;
   contractMultiplier: number | null;
@@ -231,6 +232,25 @@ function TradeView({ tradeKey }: { tradeKey: string }) {
               </p>
             </CardContent>
           </Card>
+
+          {trade.reviewFlags?.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Review prompts</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                  {trade.reviewFlags.map((flag) => (
+                    <li key={flag.id}>{flag.message}</li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  These are checks on recorded data, not inferred mistakes. Use your own strategy
+                  rules and notes to assess each trade.
+                </p>
+              </CardContent>
+            </Card>
+          )}
 
           <TradeMarketData trade={trade} executions={executions} />
 
