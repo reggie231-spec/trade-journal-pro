@@ -494,3 +494,38 @@ function SortableCard({
     </section>
   );
 }
+
+/** The default trading workspace. Detailed customization is still available. */
+export function JournalDashboard({ widgets }: { widgets: Widget[] }) {
+  const [customize, setCustomize] = useState(false);
+  const byId = new Map(widgets.map((widget) => [widget.id, widget.content]));
+  const show = (id: number) => byId.get("widget-" + id);
+  return (
+    <>
+      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-2 px-5 pt-5">
+        <div>
+          <p className="text-lg font-semibold tracking-tight">Trading overview</p>
+          <p className="text-xs text-muted-foreground">Review your performance, risk and recent trades.</p>
+        </div>
+        <Button type="button" size="sm" variant="outline" onClick={() => setCustomize(value => !value)}>
+          {customize ? "Back to overview" : "Customize dashboard"}
+        </Button>
+      </div>
+      {customize ? <DashboardLayout widgets={widgets} /> : (
+        <div className="journal-focus-layout space-y-3">
+          <div className="journal-focus-metrics">
+            {[0,1,2,4,12,10].map(id => <div key={id} className="min-w-0">{show(id)}</div>)}
+          </div>
+          <div className="journal-focus-main">
+            <div className="journal-focus-chart-stack">{show(6)}{show(7)}</div>
+            <div className="min-w-0">{show(8)}</div>
+          </div>
+          <div className="journal-focus-activity">
+            <div className="min-w-0">{show(9)}</div>
+            <div className="min-w-0">{show(15)}</div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

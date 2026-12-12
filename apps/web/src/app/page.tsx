@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { FilterBar, useFilters } from "@/components/filter-bar";
 import { AddTradeDialog } from "@/components/add-trade-dialog";
-import { DashboardLayout } from "@/components/dashboard-layout";
+import { JournalDashboard } from "@/components/dashboard-layout";
 import { MonetaryValue } from "@/components/privacy";
 import { Pnl } from "@/components/pnl";
 import { Badge } from "@/components/ui/badge";
@@ -224,7 +224,7 @@ function DashboardContent({
   return (
     <>
       <CurrencyNotice scope={data.currencyScope} />
-      <DashboardLayout
+      <JournalDashboard
         widgets={[
           {
             id: "widget-0",
@@ -818,7 +818,7 @@ function EmptyState() {
   };
   return (
     <div>
-      <div className="flex flex-col items-center justify-center gap-3 px-4 py-24 text-center">
+      <div className="flex flex-col items-center justify-center gap-3 mx-auto my-4 max-w-3xl rounded-xl border bg-card px-4 py-12 text-center">
         <h2 className="text-xl font-semibold">Your journal is empty</h2>
         <p className="max-w-md text-sm text-muted-foreground">
           Connect a broker for automatic sync, upload a statement from 10+ platforms (including your
@@ -829,7 +829,7 @@ function EmptyState() {
             href="/import"
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
-            Import your first trades
+            Connect trading account
           </Link>
           <button
             onClick={loadDemo}

@@ -22,6 +22,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -156,10 +157,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         if ((event.target as HTMLElement).closest("a")) setMenuOpen(false);
       }}
     >
+      {!collapsed && <Link href="/import" className="journal-connect-action mb-4 flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold"><Plus className="h-4 w-4" /> Add trades</Link>}
+      {!collapsed && <p className="journal-nav-section px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest">Journal</p>}
       {NAV.map(({ href, label, icon }) => (
         <NavLink
           key={href}
-          href={href === "/prop-firms" ? href : filterQuery.size ? `${href}?${filterQuery}` : href}
+          href={filterQuery.size ? `${href}?${filterQuery}` : href}
           label={label}
           icon={icon}
           collapsed={collapsed}
@@ -167,6 +170,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         />
       ))}
       <div className="!my-3 border-t" />
+      {!collapsed && <p className="journal-nav-section px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest">Manage</p>}
       {NAV_SETUP.map(({ href, label, icon }) => (
         <NavLink
           key={href}
@@ -271,14 +275,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <ThemeToggle iconOnly />
       </header>
       <aside
-        className="journal-desktop-sidebar sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card/50 lg:flex"
+        className="journal-desktop-sidebar sticky top-0 hidden h-dvh shrink-0 flex-col border-r lg:flex"
         data-collapsed={sidebarCollapsed}
         data-ready={sidebarReady}
       >
         <div className="journal-sidebar-header relative flex h-14 shrink-0 items-center border-b">
           <Link href="/" className="journal-sidebar-home flex h-full min-w-0 items-center gap-2.5">
             <BarChart3 className="h-[18px] w-5 shrink-0" />
-            <span className="journal-sidebar-brand-label text-sm font-semibold tracking-tight">
+            <span className="journal-sidebar-brand-label text-sm font-bold tracking-tight">
               Trade Journal Pro
             </span>
           </Link>

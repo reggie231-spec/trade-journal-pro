@@ -1,0 +1,5 @@
+# Journal UI refresh
+
+Visual benchmark: public TradeZella dashboard imagery and documentation, including compact metric cards, P&L chart beside the monthly calendar, recent activity, purple accents and a grouped sidebar. See https://help.tradezella.com/en/articles/7118437-understanding-dashboard-widgets-and-stats and https://www.tradezella.com/trading-journal. This is independently authored Trade Journal Pro UI, not TradeZella source or branding.
+
+The default dashboard focuses on six risk/performance metrics, cumulative and daily P&L, monthly calendar, recent/open trades and time performance. The Customize dashboard action opens existing drag-and-drop widget layouts; saved layouts remain intact. Shared design tokens restyle all pages, including trade tables, forms and reports. Dark and light appearance remain available. MT5, strategy data and account data are unchanged by the visual refresh. No schema changes or dependencies. Full build and authenticated desktop/mobile visual checks are still required.

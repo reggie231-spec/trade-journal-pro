@@ -1425,3 +1425,110 @@ body.dashboard-is-dragging * {
   max-width: 100%;
   border-radius: 6px;
 }
+
+/* Independent Trade Journal Pro visual system: compact, purple-accented journal. */
+:root {
+  --background: #f4f5f9;
+  --foreground: #222338;
+  --card: #ffffff;
+  --card-foreground: #222338;
+  --popover: #ffffff;
+  --popover-foreground: #222338;
+  --primary: #6255cf;
+  --primary-foreground: #ffffff;
+  --secondary: #eeedf7;
+  --secondary-foreground: #34334c;
+  --muted: #f1f2f7;
+  --muted-foreground: #646780;
+  --accent: #eeecfc;
+  --accent-foreground: #5145b4;
+  --border: #e3e4ed;
+  --input: #dddfe9;
+  --ring: #7666df;
+  --brand: #6255cf;
+  --viz-surface: #ffffff;
+  --ink-muted: #73758b;
+  --gridline: #e9eaf2;
+  --baseline: #c6c8d7;
+  --profit: #087c62;
+  --profit-fill: #20b68c;
+  --loss: #c64355;
+  --series-1: #7360d8;
+  --radius: .65rem;
+}
+.dark {
+  --background: #11121a;
+  --foreground: #ececf5;
+  --card: #1a1c27;
+  --card-foreground: #ececf5;
+  --popover: #202230;
+  --popover-foreground: #ececf5;
+  --primary: #8978ec;
+  --primary-foreground: #141222;
+  --secondary: #292b3b;
+  --secondary-foreground: #ececf5;
+  --muted: #252735;
+  --muted-foreground: #a4a8bc;
+  --accent: #302b49;
+  --accent-foreground: #c2b7ff;
+  --border: #2e3040;
+  --input: #37394b;
+  --ring: #a698ff;
+  --brand: #a698ff;
+  --viz-surface: #1a1c27;
+  --gridline: #2b2d3b;
+  --baseline: #46495c;
+  --profit: #46d5a8;
+  --profit-fill: #25b68e;
+  --loss: #f17c8a;
+  --series-1: #a698ff;
+}
+.journal-desktop-sidebar, .journal-nav-drawer {
+  background: linear-gradient(165deg,#191a35 0%,#24244c 100%);
+  color: #f2f1ff;
+  border-color: #34355a;
+}
+.journal-desktop-sidebar { width: 14rem; }
+.journal-desktop-sidebar[data-collapsed="true"] { width: 4rem; }
+.journal-desktop-sidebar .border-t, .journal-desktop-sidebar .border-b,
+.journal-nav-drawer .border-t, .journal-nav-drawer .border-b { border-color: #3b3c60; }
+.journal-sidebar-nav-link { color: #c5c6de; min-height: 40px; border-radius: 7px; }
+.journal-sidebar-nav-link:hover { background: #303258; color: #fff; }
+.journal-sidebar-nav-link[aria-current="page"] { color: #fff; background: #444176; }
+.journal-sidebar-nav-link[aria-current="page"] > svg { color: #c5baff; }
+.journal-sidebar-brand-label { color: #fff; max-width: 11rem; }
+.journal-sidebar-home > svg, .journal-nav-drawer > div:first-child > svg { color: #b8aaff; }
+.journal-nav-section, .journal-sidebar-footer, .journal-sidebar-navigation summary,
+.journal-sidebar-privacy button, .journal-nav-drawer .journal-sidebar-footer { color: #b9bad4; }
+.journal-sidebar-privacy button:hover { color: #fff; background: #303258; }
+.journal-connect-action { background: #7562dd; color: white; }
+.journal-connect-action:hover { background: #8a75ed; }
+.journal-sidebar-trigger { color: var(--foreground); }
+.journal-filter-bar { background: var(--card); min-height: 64px; border-color: var(--border); padding: 12px 20px; }
+.card-sheen { box-shadow: 0 1px 2px rgb(32 31 62 / .035); }
+.dark .card-sheen { box-shadow: none; }
+.journal-focus-layout { max-width: 1800px; margin-inline: auto; padding: 20px; }
+.journal-focus-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.journal-focus-main { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; align-items: stretch; }
+.journal-focus-chart-stack { display: grid; gap: 12px; min-width: 0; }
+.journal-focus-activity { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; align-items: start; }
+.journal-focus-layout .dashboard-visual-card-content { min-height: 180px; }
+.journal-focus-layout .journal-calendar-day { min-height: 52px; }
+.journal-focus-layout .journal-calendar-day-link[data-performance="profit"] { border-color: color-mix(in srgb,var(--profit-fill) 34%,var(--border)); }
+.journal-focus-layout .journal-calendar-day-link[data-performance="loss"] { border-color: color-mix(in srgb,var(--loss) 34%,var(--border)); }
+@container journal (min-width: 600px) {
+  .journal-focus-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@container journal (min-width: 1080px) {
+  .journal-focus-metrics { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .journal-focus-main { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .journal-focus-activity { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
+@media (max-width: 639px) {
+  .journal-focus-layout { padding: 12px; }
+  .journal-filter-bar { padding: 10px 12px; min-height: 56px; }
+  .journal-focus-metrics { gap: 8px; }
+  .journal-focus-metrics .text-3xl { font-size: 1.35rem; }
+  .journal-focus-metrics .journal-gauge { max-width: 80px; }
+  .journal-focus-metrics [data-slot="card-header"] { padding: 12px 12px 4px; }
+}
