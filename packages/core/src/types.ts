@@ -82,6 +82,13 @@ export interface ExitAttribution {
   quantity: number;
 }
 
+/** Remaining position cost basis immediately after an execution. */
+export interface PositionExposurePoint {
+  executedAt: string;
+  openQuantity: number;
+  openEntryNotional: number;
+}
+
 export interface RoundTrip {
   /**
    * Stable key that survives rebuilds: `accountId|symbol|direction|openedAt`.
@@ -101,6 +108,10 @@ export interface RoundTrip {
   quantity: number;
   /** Quantity still open (0 for closed trades). */
   openQuantity: number;
+  /** Largest simultaneous open quantity; absent on legacy round trips. */
+  peakOpenQuantity?: number;
+  /** Execution-level exposure history; absent when not reconstructed from fills. */
+  positionExposure?: PositionExposurePoint[];
   /** Quantity-weighted average entry price. */
   avgEntry: number;
   /** Quantity-weighted average exit price (undefined until at least one exit). */
