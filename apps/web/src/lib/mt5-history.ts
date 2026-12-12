@@ -40,7 +40,7 @@ export function parseMt5History(value: unknown): Mt5History {
       return fail("Invalid or duplicated MT5 deal.");
     if (effect === "in" && profit !== 0) return fail("Opening deal has unexpected reported profit.");
     seen.add(ticket);
-    return { ticket, position, symbol, side, effect, quantity, price, fee, profit, timestamp, assetClass };
+    return { ticket, position, symbol, side: side as "buy" | "sell", effect, quantity, price, fee, profit, timestamp, assetClass: assetClass as "forex" | "cfd" };
   });
   parsed.sort((a,b) => a.timestamp.localeCompare(b.timestamp) ||
     (BigInt(a.ticket) < BigInt(b.ticket) ? -1 : BigInt(a.ticket) > BigInt(b.ticket) ? 1 : 0));
