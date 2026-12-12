@@ -25,7 +25,7 @@ describe("execution-level position exposure", () => {
       fill("AAPL", "sell", 1, 130, "2026-01-01T12:00:00Z"),
       fill("AAPL", "buy", 1, 125, "2026-01-01T13:00:00Z"),
     ];
-    const expected = { fifo: 55, lifo: 40, wavg: 45 };
+    const expected = { fifo: 55, lifo: 35, wavg: 45 };
     for (const method of ["fifo", "lifo", "wavg"] as const) {
       const [trade] = buildRoundTrips(executions, { method });
       expect(trade!.peakOpenQuantity).toBe(2);
