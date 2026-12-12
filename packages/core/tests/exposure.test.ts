@@ -49,6 +49,19 @@ describe("execution-level position exposure", () => {
     expect(peakFixedStopRisk({ ...short!, annotations: { stopLoss: 115 } })).toBe(750);
   });
 
+  it("can skip snapshots during database materialization without changing trade facts", () => {
+    const executions = [
+      fill("AAPL", "buy", 2, 100, "2026-01-01T10:00:00Z"),
+      fill("AAPL", "sell", 2, 105, "2026-01-01T11:00:00Z"),
+    ];
+    const [withExposure] = buildRoundTrips(executions);
+    const [withoutExposure] = buildRoundTrips(executions, { captureExposure: false });
+    expect(withoutExposure?.positionExposure).toBeUndefined();
+    expect(withoutExposure?.peakOpenQuantity).toBeUndefined();
+    const { positionExposure, peakOpenQuantity, ...facts } = withExposure!;
+    expect(withoutExposure).toEqual(facts);
+  });
+
   it("does not invent exposure for legacy trades or missing stop data", () => {
     const [trade] = buildRoundTrips([
       fill("AAPL", "buy", 1, 100, "2026-01-01T10:00:00Z"),
