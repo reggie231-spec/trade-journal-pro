@@ -99,7 +99,9 @@ export function runResearchBacktest(candles: readonly ResearchCandle[], options:
     throw new RangeError("Invalid backtest settings");
 
   type Side = SimulatedTrade["direction"];
-  let position: { direction: Side; entryAt: string; entry: number } | null = null;
+  const state: { position: { direction: Side; entryAt: string; entry: number } | null } = {
+    position: null,
+  };
   const trades: SimulatedTrade[] = [];
   let netPnl = 0;
   let peak = 0;
@@ -109,13 +111,13 @@ export function runResearchBacktest(candles: readonly ResearchCandle[], options:
   let wins = 0;
 
   const closePosition = (candle: ResearchCandle, price: number, exitReason: SimulatedTrade["exitReason"]) => {
-    if (!position) return;
+    if (!state.position) return;
     const pnl =
-      (price - position.entry) * (position.direction === "long" ? 1 : -1) * quantity -
+      (price - state.position.entry) * (state.position.direction === "long" ? 1 : -1) * quantity -
       2 * costPerFill;
     if (!Number.isFinite(pnl) || !Number.isFinite(netPnl + pnl))
       throw new RangeError("Backtest exceeds supported numeric range");
-    trades.push({ ...position, exitAt: candle.timestamp, exit: price, netPnl: pnl, exitReason });
+    trades.push({ ...state.position, exitAt: candle.timestamp, exit: price, netPnl: pnl, exitReason });
     netPnl += pnl;
     if (pnl > 0) {
       wins++;
@@ -123,7 +125,7 @@ export function runResearchBacktest(candles: readonly ResearchCandle[], options:
     } else grossLoss -= pnl;
     peak = Math.max(peak, netPnl);
     maxRealizedDrawdown = Math.max(maxRealizedDrawdown, peak - netPnl);
-    position = null;
+    state.position = null;
   };
 
   for (let i = lookback; i + 1 < candles.length; i++) {
@@ -147,16 +149,16 @@ export function runResearchBacktest(candles: readonly ResearchCandle[], options:
       if (inside && sweptLow && !sweptHigh) signal = "long";
       else if (inside && sweptHigh && !sweptLow) signal = "short";
     }
-    if (!signal || position?.direction === signal) continue;
+    if (!signal || state.position?.direction === signal) continue;
 
     const next = candles[i + 1]!;
-    if (position) closePosition(next, next.open, "opposite-signal");
+    if (state.position) closePosition(next, next.open, "opposite-signal");
     if (direction === "both" || direction === signal)
-      position = { direction: signal, entryAt: next.timestamp, entry: next.open };
+      state.position = { direction: signal, entryAt: next.timestamp, entry: next.open };
   }
 
   const last = candles[candles.length - 1]!;
-  if (position) closePosition(last, last.close, "end-of-data");
+  if (state.position) closePosition(last, last.close, "end-of-data");
   if (![grossProfit, grossLoss, maxRealizedDrawdown].every(Number.isFinite))
     throw new RangeError("Backtest summary exceeds supported numeric range");
   return {
