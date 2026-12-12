@@ -45,7 +45,7 @@ docker build -t trade-journal-pro .
 docker run --rm --name trade-journal-pro \
   -p 127.0.0.1:3000:3000 \
   -v journal-pro-data:/data \
-  --env-file .env.local-deploy \
+  --env-file .env.deploy.local \
   trade-journal-pro
 ```
 
