@@ -4,7 +4,8 @@ import { accounts, db, executions } from "@/db";
 import { requireValue } from "./api";
 import { insertExecutions } from "./executions";
 import { newId, nowIso } from "./ids";
-import { getSetting, setSetting } from "./settings";
+import { deleteSetting, getSetting, setSetting } from "./settings";
+import { brokerIdentity, Mt5ProvisioningPending, provisioningRetryMs } from "@/lib/mt5-identity";
 import { normalizeCloudHistory, object, number, readAllPages } from "@/lib/mt5-cloud-history";
 
 const provision = "https://mt-provisioning-api-v1.agiliumtrade.agiliumtrade.ai/users/current/accounts";
@@ -17,16 +18,26 @@ const request = async (url: string, init: RequestInit = {}, expected = 200): Pro
   headers.set("accept", "application/json");
   headers.set("content-type", "application/json");
   const response = await fetch(url, { ...init, headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(60000) });
-  if (response.status === 202) throw new Error("Provider is still provisioning or synchronizing. Retry later with the same details.");
-  if (response.status !== expected) throw new Error("MetaApi request rejected (HTTP " + response.status + "). Check your provider account, credentials, region or quota.");
-  return response.json();
+  if (response.status === 202) throw new Mt5ProvisioningPending(provisioningRetryMs(response.headers.get("Retry-After")));
+  if (init.method === "DELETE" && response.status === 404) return null;
+  if (response.status !== expected) {
+    if (response.status === 400) {
+      const body = await response.json().catch(() => null);
+      const code = typeof body?.details === "string" ? body.details : body?.details?.code;
+      if (code === "E_AUTH") throw new Error("MT5 rejected the login or investor password. Check your account details.");
+      if (code === "E_SRV_NOT_FOUND") throw new Error("Broker server not found. Enter the exact server from MT5.");
+    }
+    throw new Error("MetaApi request rejected (HTTP " + response.status + "). Check your provider account, credentials, region or quota.");
+  }
+  return response.status === 204 ? null : response.json();
 };
 const uuid = (v: unknown): string => {
   if (typeof v !== "string" || !/^[a-f0-9-]{36}$/i.test(v)) throw new Error("Invalid MetaApi account ID.");
   return v;
 };
 
-interface CloudConnection { providerId: string; login: string; server: string; name: string; auto: boolean; }
+interface CloudConnection { providerId: string; login: string; server: string; name: string; auto: boolean; disconnected?: boolean; brokerName?: string; verified?: boolean; }
+const provisionKey = (login:string, server:string) => "mt5-provision:" + createHash("sha256").update(login + ":" + server).digest("hex");
 const key = (id: string) => "mt5-cloud:" + id;
 const config = (id: string): CloudConnection => {
   const raw = getSetting(key(id));
@@ -35,7 +46,7 @@ const config = (id: string): CloudConnection => {
 };
 export const cloudConnections = () => db.select().from(accounts).where(eq(accounts.broker, "mt5-cloud")).all().filter(a => !a.archivedAt).map(a => {
   const c = config(a.id);
-  return { id:a.id, name:a.name, login:c.login, server:c.server, currency:a.currency, auto:c.auto, lastSyncAt:a.lastSyncAt, snapshot:a.snapshotJson ? JSON.parse(a.snapshotJson) : null, error:getSetting("mt5-cloud-error:"+a.id) };
+  return { id:a.id, name:a.name, login:c.login, server:c.server, brokerName:brokerIdentity(c.server,c.brokerName).name, disconnected:Boolean(c.disconnected), verified:Boolean(c.verified || a.lastSyncAt) && !c.disconnected, currency:a.currency, auto:c.auto, lastSyncAt:a.lastSyncAt, snapshot:a.snapshotJson ? JSON.parse(a.snapshotJson) : null, error:getSetting("mt5-cloud-error:"+a.id) };
 });
 export async function createCloudConnection(value: unknown) {
   const b = object(value);
@@ -44,19 +55,21 @@ export async function createCloudConnection(value: unknown) {
   requireValue(typeof b.server === "string" && b.server.trim() && b.server.length <= 200, "Enter the exact broker server.");
   requireValue(typeof b.password === "string" && b.password.length > 0 && b.password.length <= 256, "Enter the investor password.");
   const login = b.login, server = b.server.trim();
-  const name = typeof b.name === "string" && b.name.trim() ? b.name.trim().slice(0,100) : "MT5 " + login;
+  const name = typeof b.name === "string" && b.name.trim() ? b.name.trim().slice(0,100) : brokerIdentity(server).name + " · " + login;
   const existing = cloudConnections().find(a => a.login === login && a.server === server);
-  if (existing) return { id: existing.id };
-  const transactionKey = "mt5-provision:" + createHash("sha256").update(login + ":" + server).digest("hex");
+  if (existing && !existing.disconnected) return { id: existing.id };
+  if (existing) requireValue(!active.has(existing.id), "Account connection operation in progress.");
+  const transactionKey = provisionKey(login,server);
   const transaction = getSetting(transactionKey) ?? randomBytes(16).toString("hex");
   setSetting(transactionKey, transaction);
   const data = object(await request(provision, {method:"POST", headers:{"transaction-id":transaction}, body:JSON.stringify({login,server,password:b.password,name,platform:"mt5",type:"cloud-g2",magic:0,manualTrades:true})},201));
   const providerId = uuid(data.id);
-  const id = newId();
+  const id = existing?.id ?? newId();
   db.transaction(() => {
     // Currency is determined from the provider on first successful sync.
-    db.insert(accounts).values({id,name,broker:"mt5-cloud",kind:"import",currency:"USD",autoSync:false,createdAt:nowIso()}).run();
-    setSetting(key(id),JSON.stringify({providerId,login,server,name,auto:false}));
+    if (!existing) db.insert(accounts).values({id,name,broker:"mt5-cloud",kind:"import",currency:"USD",autoSync:false,createdAt:nowIso()}).run();
+    setSetting(key(id),JSON.stringify({providerId,login,server,name,auto:false,disconnected:false,verified:false}));
+    setSetting("mt5-cloud-error:"+id,"");
   });
   return { id };
 }
@@ -79,6 +92,11 @@ export function cloudSyncStatuses() {
       name: account.name,
       lastSyncAt: account.lastSyncAt,
       auto: config(account.id).auto,
+      server: config(account.id).server,
+      brokerName: brokerIdentity(config(account.id).server,config(account.id).brokerName).name,
+      login: config(account.id).login,
+      disconnected: Boolean(config(account.id).disconnected),
+      verified: Boolean(config(account.id).verified || account.lastSyncAt) && !config(account.id).disconnected,
       syncing: active.has(account.id),
       error: getSetting("mt5-cloud-error:" + account.id) || null,
     }));
@@ -89,6 +107,7 @@ export async function syncCloud(id: string) {
   attempts.set(id, Date.now());
   try {
     const c = config(id);
+    requireValue(!c.disconnected, "Reconnect the MT5 account first.");
     const a = db.select().from(accounts).where(eq(accounts.id,id)).get();
     requireValue(a && a.broker === "mt5-cloud" && !a.archivedAt, "MT5 account unavailable.");
     const p = object(await request(provision + "/" + uuid(c.providerId)));
@@ -100,6 +119,10 @@ export async function syncCloud(id: string) {
     requireValue(String(info.login) === c.login && info.server === c.server, "Provider account identity differs from connection.");
     requireValue(typeof info.currency === "string" && /^[A-Za-z]{3,8}$/.test(info.currency), "Unknown account currency.");
     const currency = info.currency.toUpperCase();
+    const verifiedBroker = brokerIdentity(c.server, typeof info.broker === "string" ? info.broker : null).name;
+    // Verified login is separate from successful history import.
+    setSetting(key(id),JSON.stringify({...config(id),verified:true,brokerName:verifiedBroker}));
+    if (a.name === "MT5 " + c.login) db.update(accounts).set({name:verifiedBroker + " · " + c.login}).where(eq(accounts.id,id)).run();
     const end = new Date().toISOString();
     const range = "/time/1970-01-01T00:00:00.000Z/" + end;
     const deals = await readAllPages(offset => request(base + "/history-deals" + range + "?limit=1000&offset=" + offset));
@@ -130,7 +153,7 @@ export async function syncCloud(id: string) {
     const snapshot = { equity,balance,credit:number(finalInfo.credit),margin:number(finalInfo.margin),freeMargin:number(finalInfo.freeMargin),positions,pendingOrders,dealCount:deals.length,orderCount:orders.length,cashCount:cash.length,cashTotal,tradeDeals:history.rows.length, missingCommissionFields: deals.filter(d => (d.type === "DEAL_TYPE_BUY" || d.type === "DEAL_TYPE_SELL") && d.commission === undefined).length, missingSwapFields: deals.filter(d => (d.type === "DEAL_TYPE_BUY" || d.type === "DEAL_TYPE_SELL") && d.swap === undefined).length, fetchedAt:end };
     const result = db.transaction(() => {
       const current = db.select().from(accounts).where(eq(accounts.id,id)).get();
-      requireValue(current && !current.archivedAt && config(id).providerId === c.providerId, "Connection changed during sync.");
+      requireValue(current && !current.archivedAt && !config(id).disconnected && config(id).providerId === c.providerId, "Connection changed during sync.");
       const previous = getSetting("mt5-cloud-raw:"+id);
       if (previous) {
         const prior = JSON.parse(previous) as { deals: Record<string,unknown>[]; orders: Record<string,unknown>[] };
@@ -163,6 +186,7 @@ export async function syncCloud(id: string) {
 
 export function setCloudAuto(id:string, auto:boolean) {
   const c = config(id);
+  requireValue(!c.disconnected, "Reconnect the MT5 account first.");
   setSetting(key(id),JSON.stringify({...c,auto}));
 }
 export async function pollCloud() {
@@ -176,4 +200,32 @@ export async function pollCloud() {
     if (Date.now() - Math.max(lastAttempt, lastSuccess || 0) < interval) continue;
     try { await syncCloud(account.id); } catch { /* last error is stored, no credential logging */ }
   }
+}
+
+/** Remove only the provider's API resource; all local trades and notes survive. */
+export async function disconnectCloud(id:string) {
+  const c = config(id);
+  if (c.disconnected) return { disconnected:true };
+  requireValue(!active.has(id), "Sync is in progress. Try disconnecting when it finishes.");
+  active.add(id);
+  setSetting(key(id), JSON.stringify({...c,auto:false}));
+  try {
+    await request(provision + "/" + uuid(c.providerId) + "?executeForAllReplicas=true", {method:"DELETE"},204);
+    db.transaction(() => {
+      setSetting(key(id),JSON.stringify({...c,providerId:"",auto:false,disconnected:true,verified:false}));
+      deleteSetting(provisionKey(c.login,c.server));
+      setSetting("mt5-cloud-error:"+id,"");
+    });
+    attempts.delete(id);
+    return { disconnected:true };
+  } catch(e) {
+    setSetting("mt5-cloud-error:"+id,"Disconnect not confirmed. Sync is paused; retry disconnect or check MetaApi.");
+    throw e;
+  } finally { active.delete(id); }
+}
+export function cloudAccountIdentity(id:string) {
+  const raw = getSetting(key(id));
+  if (!raw) return null;
+  const c = JSON.parse(raw) as CloudConnection;
+  return { server:c.server, brokerName:brokerIdentity(c.server,c.brokerName).name, disconnected:Boolean(c.disconnected) };
 }

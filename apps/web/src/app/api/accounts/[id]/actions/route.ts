@@ -19,6 +19,7 @@ export const POST = handler(async (request: Request, { params }: Params) => {
   const account = db.select().from(accounts).where(eq(accounts.id, id)).get();
   if (!account) return bad("Account not found", 404);
   const body = (await request.json()) as ActionBody;
+  if (account.broker === "mt5-cloud") return bad("Manage this MT5 account on the broker sync page; its broker history is protected.");
 
   switch (body.action) {
     case "archive":
@@ -42,6 +43,7 @@ export const POST = handler(async (request: Request, { params }: Params) => {
       requireValue(destinationId !== id, "Choose a different destination account.");
       const destination = db.select().from(accounts).where(eq(accounts.id, destinationId)).get();
       if (!destination) return bad("Destination account not found", 404);
+      if (destination.broker === "mt5-cloud") return bad("Do not transfer data into a dedicated MT5 account.");
 
       // Remember annotations before the move; trade keys are account-prefixed,
       // so after the rebuild they re-anchor under the destination's prefix.

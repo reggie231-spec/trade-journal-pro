@@ -1,15 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { BrokerLogo } from "./broker-logo";
+import { brokerIdentity, mt5DashboardHref } from "@/lib/mt5-identity";
 import { useApi,postJson } from "@/lib/use-api";
 import { Button } from "./ui/button";
 import { Card,CardHeader,CardTitle,CardContent } from "./ui/card";
 import { Input } from "./ui/input";
 import { MonetaryValue } from "./privacy";
 
-interface CloudAccount { id:string; name:string; login:string; server:string; currency:string; auto:boolean; lastSyncAt:string|null; error:string|null; snapshot:{balance:number;equity:number;dealCount:number;orderCount:number;cashCount:number;missingCommissionFields:number;missingSwapFields:number;positions:unknown[];pendingOrders:unknown[]}|null }
+interface CloudAccount { id:string; name:string; login:string; server:string; brokerName:string; disconnected:boolean; verified:boolean; currency:string; auto:boolean; lastSyncAt:string|null; error:string|null; snapshot:{balance:number;equity:number;dealCount:number;orderCount:number;cashCount:number;missingCommissionFields:number;missingSwapFields:number;positions:unknown[];pendingOrders:unknown[]}|null }
 export function Mt5CloudConnect() {
-  const router = useRouter();
   const {data,refresh,error:loadError}=useApi<{configured:boolean;accounts:CloudAccount[]}>("/api/mt5/cloud");
   const [login,setLogin]=useState("");
   const [server,setServer]=useState("");
@@ -25,14 +25,22 @@ export function Mt5CloudConnect() {
   const submit=async (body: { action: string; [key: string]: unknown }) => {
     setBusy(true);setMessage("");
     try {
-      const result = await postJson<{ id?: string; pending?: boolean; message?: string }>("/api/mt5/cloud",body);
+      let result = await postJson<{ id?: string; provisioning?: boolean; retryAfterMs?: number; message?: string }>("/api/mt5/cloud",body);
+      // Retry only explicit provider-pending responses, never invalid credentials.
+      for (let attempt=0; body.action === "create" && result.provisioning && attempt<4; attempt++) {
+        const delay = Math.max(5000,Math.min(300000,result.retryAfterMs ?? 60000));
+        setMessage("Broker is verifying your connection. Retrying automatically…");
+        await new Promise<void>(resolve => window.setTimeout(resolve,delay));
+        result = await postJson("/api/mt5/cloud",body);
+      }
+      if (result.provisioning) throw new Error("Broker is still preparing the connection. Try Connect again with the same details.");
       if (body.action === "create") {
         if (!result.id) throw new Error("Connection could not be confirmed.");
         setPassword("");
-        router.push("/?accounts=" + encodeURIComponent(result.id));
+        window.location.replace(mt5DashboardHref(result.id));
         return;
       }
-      setMessage(result.message ?? "Updated. See connection status below.");
+      setMessage(body.action === "disconnect" ? "Disconnected. Your imported trades are preserved." : result.message ?? "Updated. See connection status below.");
       refresh();
     }
     catch(e){setMessage(e instanceof Error?e.message:"Connection failed.");}
@@ -58,11 +66,11 @@ export function Mt5CloudConnect() {
     </form>
     {(message||loadError)&&<p role="status" className="text-sm">{message||loadError}</p>}
     {data?.accounts?.map(a=><div key={a.id} className="space-y-2 rounded border p-3 text-sm">
-      <p className="font-medium">{a.name} · {a.server}</p><p>{a.lastSyncAt?"Last sync: "+a.lastSyncAt:a.auto?"Connecting / awaiting first successful sync":"Not synchronized yet"}</p>
+      <div className="flex items-center gap-3"><BrokerLogo server={a.server} broker={a.brokerName}/><div className="min-w-0 flex-1"><p className="font-semibold">{a.brokerName ?? brokerIdentity(a.server).name} · {a.login}</p><p className="text-xs text-muted-foreground">{a.server}</p></div><span className={"rounded-full px-2 py-1 text-xs " + (a.disconnected ? "bg-muted" : a.verified ? "bg-profit/10 text-profit" : "bg-muted")}>{a.disconnected?"Disconnected":a.verified?"Connected":"Connecting"}</span></div><p className="text-xs text-muted-foreground">{a.lastSyncAt?"Last successful sync: "+new Date(a.lastSyncAt).toLocaleString():"History not imported yet"}</p>
       {a.error&&<p className="text-destructive">{a.error}</p>}
       {a.snapshot&&<div className="space-y-1"><p>Balance: <MonetaryValue>{a.currency+" "+a.snapshot.balance}</MonetaryValue> · Equity: <MonetaryValue>{a.currency+" "+a.snapshot.equity}</MonetaryValue></p><p>{a.snapshot.dealCount} deals · {a.snapshot.orderCount} historical orders · {a.snapshot.cashCount} non-trade records</p><p>{a.snapshot.positions.length} open positions · {a.snapshot.pendingOrders.length} pending orders</p>{(a.snapshot.missingCommissionFields>0||a.snapshot.missingSwapFields>0)&&<p className="text-amber-500">Provider omitted commission or swap fields on some deals; check the broker statement.</p>}</div>}
-      <div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy} onClick={()=>void submit({action:"sync",id:a.id})}>Sync now</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>void submit({action:"auto",id:a.id,auto:!a.auto})}>{a.auto?"Pause sync":"Resume automatic sync"}</Button><Button size="sm" variant="outline" onClick={()=>void download(a.id)}>Export broker records</Button></div>
+      <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>window.location.assign(mt5DashboardHref(a.id))}>Dashboard</Button>{a.disconnected?<Button size="sm" disabled={busy} onClick={()=>{setLogin(a.login);setServer(a.server);setPassword("");setConsent(false);setMessage("Enter the investor password above to reconnect.");window.scrollTo({top:0,behavior:"smooth"});}}>Reconnect</Button>:<><Button size="sm" disabled={busy} onClick={()=>void submit({action:"sync",id:a.id})}>Sync now</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>void submit({action:"auto",id:a.id,auto:!a.auto})}>{a.auto?"Pause sync":"Resume sync"}</Button><Button size="sm" variant="outline" className="text-destructive" disabled={busy} onClick={()=>{if(window.confirm("Disconnect this MT5 account from MetaApi? Automatic synchronization stops. Imported trades and notes remain in your journal. Provider-side cached history is removed."))void submit({action:"disconnect",id:a.id});}}>Disconnect</Button></>}<Button size="sm" variant="outline" onClick={()=>void download(a.id)}>Export broker records</Button></div>
     </div>)}
-    <p className="text-xs text-muted-foreground">History is paginated and open positions must reconcile before trades are saved. Cash records and orders are retained separately, not treated as trades. Full broker record export includes SL/TP and other fields returned by the provider. Stop automatic sync here; undeploy the account in MetaApi to stop provider hosting charges.</p>
+    <p className="text-xs text-muted-foreground">History is paginated and open positions must reconcile before trades are saved. Cash records and orders are retained separately, not treated as trades. Full broker record export includes SL/TP and other fields returned by the provider. Disconnect removes the cloud API resource while keeping local trade history. Pausing sync alone does not stop provider hosting charges.</p>
   </CardContent></Card>;
 }

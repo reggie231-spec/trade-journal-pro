@@ -4,6 +4,7 @@ import { bad, handler, ok } from "@/server/api";
 import { encryptJson } from "@/server/crypto";
 import { newId, nowIso } from "@/server/ids";
 import { syncAccount } from "@/server/sync";
+import { cloudAccountIdentity } from "@/server/mt5-cloud";
 
 export const GET = handler((request: Request) => {
   if (new URL(request.url).searchParams.get("summary") === "1") {
@@ -17,14 +18,15 @@ export const GET = handler((request: Request) => {
         })
         .from(accounts)
         .orderBy(asc(accounts.createdAt))
-        .all(),
+        .all().map(row => ({...row, mt5:row.broker === "mt5-cloud" ? cloudAccountIdentity(row.id) : null})),
     });
   }
   const rows = db.select().from(accounts).orderBy(asc(accounts.createdAt)).all();
   return ok({
     accounts: rows.map(({ credentialsEnc, ...safe }) => ({
       ...safe,
-      connected: credentialsEnc !== null,
+      connected: safe.broker === "mt5-cloud" ? Boolean(cloudAccountIdentity(safe.id) && !cloudAccountIdentity(safe.id)?.disconnected && safe.lastSyncAt) : credentialsEnc !== null,
+      mt5: safe.broker === "mt5-cloud" ? cloudAccountIdentity(safe.id) : null,
       snapshot: safe.snapshotJson ? JSON.parse(safe.snapshotJson) : null,
     })),
   });

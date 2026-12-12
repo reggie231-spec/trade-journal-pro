@@ -1,6 +1,8 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
+import { BrokerLogo } from "@/components/broker-logo";
 import { Archive, ArchiveRestore, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { AccountCreateForm } from "@/components/account-create-form";
 import { FilterBar } from "@/components/filter-bar";
@@ -38,6 +40,7 @@ interface AccountRow {
   lastSyncAt: string | null;
   archivedAt: string | null;
   connected: boolean;
+  mt5?: {server:string;brokerName:string;disconnected:boolean} | null;
   snapshot: { equity: number; positions: unknown[] } | null;
 }
 
@@ -115,17 +118,17 @@ function Accounts() {
           <Card key={account.id} className={account.archivedAt ? "opacity-60" : undefined}>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle className="min-w-0 flex-1 text-base font-semibold normal-case tracking-normal text-foreground">
-                <span className="block break-words">{account.name}</span>
+                <span className="flex items-center gap-2 break-words">{account.mt5 && <BrokerLogo server={account.mt5.server} broker={account.mt5.brokerName}/>} {account.name}</span>
                 <Badge variant="secondary" className="mt-1.5 mr-2">
                   {account.kind}
                 </Badge>
                 {account.broker && (
                   <span className="text-xs font-normal text-muted-foreground">
-                    {account.broker}
+                    {account.mt5 ? account.mt5.brokerName + (account.mt5.disconnected ? " · Disconnected" : " · MT5") : account.broker}
                   </span>
                 )}
               </CardTitle>
-              <div className="ml-auto flex shrink-0 items-center gap-1">
+              {account.mt5 ? <Link href="/import" className="text-xs text-primary underline">Manage connection</Link> : <div className="ml-auto flex shrink-0 items-center gap-1">
                 {account.kind === "sync" && (
                   <Button
                     variant="ghost"
@@ -167,7 +170,7 @@ function Accounts() {
                 >
                   <Trash2 />
                 </Button>
-              </div>
+              </div>}
             </CardHeader>
             <CardContent className="space-y-3">
               {account.snapshot && (
@@ -232,7 +235,7 @@ function Accounts() {
                   </Select>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              {!account.mt5 && <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -265,7 +268,7 @@ function Accounts() {
                 >
                   Transfer data
                 </Button>
-              </div>
+              </div>}
             </CardContent>
           </Card>
         ))}

@@ -21,6 +21,7 @@ export const PATCH = handler(async (request: Request, { params }: Params) => {
   if (!account) return bad("Account not found", 404);
 
   const body = (await request.json()) as PatchBody;
+  if (account.broker === "mt5-cloud" && (body.broker !== undefined || body.currency !== undefined || body.autoSync !== undefined)) return bad("Manage the MT5 connection on the broker sync page.");
   const patch: Partial<typeof accounts.$inferInsert> = {};
   if (body.name !== undefined) patch.name = body.name;
   if (body.broker !== undefined) patch.broker = body.broker;
@@ -58,6 +59,8 @@ export const PATCH = handler(async (request: Request, { params }: Params) => {
 
 export const DELETE = handler(async (_request: Request, { params }: Params) => {
   const { id } = await params;
+  const account = db.select().from(accounts).where(eq(accounts.id,id)).get();
+  if (account?.broker === "mt5-cloud") return bad("Use Disconnect on the MT5 connection page to preserve trade history.");
   db.transaction((tx) => {
     tx.delete(trades).where(eq(trades.accountId, id)).run();
     tx.delete(executions).where(eq(executions.accountId, id)).run();

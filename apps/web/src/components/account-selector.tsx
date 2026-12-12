@@ -5,12 +5,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FlaskConical, Settings2, WalletCards } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "./ui/select";
 import { postJson, useApi } from "@/lib/use-api";
+import { BrokerLogo } from "./broker-logo";
 
 interface AccountOption {
   id: string;
   name: string;
   broker: string;
   archivedAt: string | null;
+  mt5?: { server:string; brokerName:string; disconnected:boolean } | null;
 }
 
 /** Quick account switching; the full Filters panel still supports multiple accounts. */
@@ -23,6 +25,7 @@ export function AccountSelector() {
   const [demoError, setDemoError] = useState("");
   const selected = params.get("accounts")?.split(",").filter(Boolean) ?? [];
   const accounts = data?.accounts.filter((a) => !a.archivedAt || selected.includes(a.id)) ?? [];
+  const chosenMt5 = accounts.find(a=>a.id === selected[0] && selected.length === 1)?.mt5;
   const demo = accounts.find((a) => a.broker === "demo");
   const value = selected.length > 1 ? "multiple" : (selected[0] ?? "all");
   const label =
@@ -64,7 +67,7 @@ export function AccountSelector() {
           aria-label="Select account"
           className="h-8 w-44 max-w-full rounded-lg text-xs"
         >
-          <WalletCards className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          {chosenMt5 ? <BrokerLogo size="small" server={chosenMt5.server} broker={chosenMt5.brokerName}/> : <WalletCards className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
           <span className="min-w-0 flex-1 truncate text-left">
             {loadingDemo ? "Loading demo…" : label}
           </span>
@@ -82,8 +85,9 @@ export function AccountSelector() {
             .filter((a) => a.broker !== "demo")
             .map((account) => (
               <SelectItem key={account.id} value={account.id} className="rounded-lg text-xs">
-                <span className="block max-w-64 truncate">
-                  {account.name}
+                <span className="flex max-w-64 items-center gap-2 truncate">
+                  {account.mt5 && <BrokerLogo size="small" server={account.mt5.server} broker={account.mt5.brokerName}/>}
+                  {account.name}{account.mt5?.disconnected ? " (disconnected)" : ""}
                   {account.archivedAt ? " (archived)" : ""}
                 </span>
               </SelectItem>
