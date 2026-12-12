@@ -57,7 +57,7 @@ export async function createCloudConnection(value: unknown) {
     // Currency is determined from the provider on first successful sync.
     db.insert(accounts).values({id,name,broker:"mt5-cloud",kind:"import",currency:"USD",autoSync:false,createdAt:nowIso()}).run();
     setSetting(key(id),JSON.stringify({providerId,login,server,name,auto:false}));
-  })();
+  });
   return { id };
 }
 const active = new Set<string>();
@@ -130,7 +130,7 @@ export async function syncCloud(id: string) {
       db.update(accounts).set({lastSyncAt:nowIso(),snapshotJson:JSON.stringify(snapshot)}).where(eq(accounts.id,id)).run();
       setSetting("mt5-cloud-error:"+id,"");
       return inserted;
-    })();
+    });
     return { ...result, snapshot };
   } catch (e) {
     setSetting("mt5-cloud-error:"+id,e instanceof Error ? e.message : "MT5 sync failed");
