@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { db, playbooks, trades } from "@/db";
-import { bad, handler, ok } from "@/server/api";
+import { handler, ok, RequestError } from "@/server/api";
+import { parsePlaybookInput } from "@/lib/playbook-input";
 import { newId, nowIso } from "@/server/ids";
 
 export const GET = handler(() => {
@@ -19,13 +20,19 @@ export const GET = handler(() => {
 });
 
 export const POST = handler(async (request: Request) => {
-  const body = (await request.json()) as { name?: string; description?: string; rules?: string[] };
-  if (!body.name) return bad("name is required");
+  const raw: unknown = await request.json();
+  let body;
+  try {
+    body = parsePlaybookInput(raw, true);
+  } catch (error) {
+    if (error instanceof RangeError) throw new RequestError(error.message);
+    throw error;
+  }
   const id = newId();
   db.insert(playbooks)
     .values({
       id,
-      name: body.name,
+      name: body.name!,
       description: body.description ?? "",
       rulesJson: JSON.stringify(body.rules ?? []),
       createdAt: nowIso(),

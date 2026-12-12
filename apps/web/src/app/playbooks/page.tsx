@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { postJson, useApi } from "@/lib/use-api";
+import { STRATEGY_TEMPLATES } from "@/lib/strategy-templates";
 
 interface Playbook {
   id: string;
@@ -33,21 +34,40 @@ function Playbooks() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [rules, setRules] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  const create = async () => {
-    await postJson("/api/playbooks", {
-      name,
-      description,
-      rules: rules
-        .split("\n")
-        .map((rule) => rule.trim())
-        .filter(Boolean),
-    });
-    setOpen(false);
-    setName("");
-    setDescription("");
-    setRules("");
-    refresh();
+  const begin = (playbook?: Playbook) => {
+    setEditingId(playbook?.id ?? null);
+    setName(playbook?.name ?? "");
+    setDescription(playbook?.description ?? "");
+    setRules(playbook?.rules.join("\n") ?? "");
+    setError("");
+    setOpen(true);
+  };
+
+  const save = async () => {
+    setError("");
+    setSaving(true);
+    try {
+      const payload = {
+        name: name.trim(),
+        description: description.trim(),
+        rules: [...new Set(rules.split("\n").map((rule) => rule.trim()).filter(Boolean))],
+      };
+      await postJson(
+        editingId ? `/api/playbooks/${editingId}` : "/api/playbooks",
+        payload,
+        editingId ? "PATCH" : "POST",
+      );
+      setOpen(false);
+      refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save playbook.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -55,12 +75,38 @@ function Playbooks() {
       <FilterBar
         title="Playbooks"
         actions={
-          <Button size="sm" onClick={() => setOpen(true)}>
+          <Button size="sm" onClick={() => begin()}>
             <Plus />
             New playbook
           </Button>
         }
       />
+      <div className="space-y-2 px-4 pt-4">
+        <p className="text-sm font-medium">Optional strategy templates</p>
+        <p className="text-xs text-muted-foreground">
+          Start blank or load a checklist, edit it, then save only if you want to use it.
+          CRT / DOL is entirely optional.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {STRATEGY_TEMPLATES.map((template) => (
+            <Button
+              key={template.name}
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setEditingId(null);
+                setError("");
+                setName(template.name);
+                setDescription(template.description);
+                setRules(template.rules.join("\n"));
+                setOpen(true);
+              }}
+            >
+              {template.name}
+            </Button>
+          ))}
+        </div>
+      </div>
       <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-3">
         {data?.playbooks.length === 0 && (
           <p className="col-span-full py-16 text-center text-sm text-muted-foreground">
@@ -76,6 +122,9 @@ function Playbooks() {
               </CardTitle>
               <div className="ml-auto flex shrink-0 items-center gap-2">
                 <span className="text-xs text-muted-foreground">{playbook.tradeCount} trades</span>
+                <Button variant="outline" size="sm" onClick={() => begin(playbook)}>
+                  Edit
+                </Button>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -118,7 +167,7 @@ function Playbooks() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>New playbook</DialogTitle>
+            <DialogTitle>{editingId ? "Edit playbook" : "New playbook"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <Input
@@ -139,8 +188,16 @@ function Playbooks() {
               }
               className="min-h-32"
             />
-            <Button onClick={create} disabled={!name}>
-              Create
+            {editingId && (
+              <p className="text-xs text-muted-foreground">
+                Rule assessments use exact rule text. Renaming or removing a rule can change
+                historical adherence reports; create a separate playbook for a materially new
+                strategy version.
+              </p>
+            )}
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <Button onClick={save} disabled={!name.trim() || saving}>
+              {saving ? "Saving…" : editingId ? "Save changes" : "Create"}
             </Button>
           </div>
         </DialogContent>

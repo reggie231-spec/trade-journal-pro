@@ -45,6 +45,9 @@ import { formatTimestamp } from "@/lib/timezone";
 
 interface TradeDetail {
   riskAmount: number | null;
+  peakOpenQuantity: number | null;
+  peakFixedStopRisk: number | null;
+  reviewFlags: { id: string; message: string }[];
   realizedR: number | null;
   plannedR: number | null;
   contractMultiplier: number | null;
@@ -201,6 +204,53 @@ function TradeView({ tradeKey }: { tradeKey: string }) {
               />
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Position exposure</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <div className="flex flex-wrap gap-x-8 gap-y-3">
+                <Meta
+                  label="Peak open quantity"
+                  value={trade.peakOpenQuantity == null ? "–" : fmtNumber(trade.peakOpenQuantity, 4)}
+                />
+                <Meta
+                  label="Peak fixed-stop risk"
+                  monetary
+                  value={
+                    trade.peakFixedStopRisk == null
+                      ? "–"
+                      : fmtMoney(trade.peakFixedStopRisk, trade.currency)
+                  }
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Reconstructed from fills using the current annotated stop. Excludes fees, stop
+                changes, slippage and market moves between fills. Missing values mean the data
+                was unavailable, not zero risk.
+              </p>
+            </CardContent>
+          </Card>
+
+          {trade.reviewFlags?.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Review prompts</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                  {trade.reviewFlags.map((flag) => (
+                    <li key={flag.id}>{flag.message}</li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  These are checks on recorded data, not inferred mistakes. Use your own strategy
+                  rules and notes to assess each trade.
+                </p>
+              </CardContent>
+            </Card>
+          )}
 
           <TradeMarketData trade={trade} executions={executions} />
 

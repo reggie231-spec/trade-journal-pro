@@ -1,17 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { AUTH_COOKIE, verifyEdgeSession } from "./lib/session-token";
 
-/**
- * Auth guard (only active when JOURNAL_PASSWORD is set). The session cookie is
- * validated for presence here and cryptographically in API handlers — the
- * middleware runtime has no Node crypto, so it gates navigation while the
- * handlers gate data.
- */
-export const middleware = (request: NextRequest) => {
-  if (!process.env.JOURNAL_PASSWORD) return NextResponse.next();
+/** Authenticate both navigation and data. API handlers verify sessions again. */
+export const middleware = async (request: NextRequest) => {
+  const password = process.env.JOURNAL_PASSWORD;
+  if (!password) return NextResponse.next();
   const { pathname } = request.nextUrl;
-  if (pathname === "/login" || pathname === "/api/auth") return NextResponse.next();
-  const cookie = request.cookies.get("journal_session")?.value;
-  if (!cookie) {
+  if (pathname === "/login" || pathname === "/api/auth" || pathname === "/api/health" || pathname === "/api/mt5/sync")
+    return NextResponse.next();
+  const cookie = request.cookies.get(AUTH_COOKIE)?.value;
+  if (!(await verifyEdgeSession(cookie, password, process.env.JOURNAL_SESSION_SECRET ?? ""))) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

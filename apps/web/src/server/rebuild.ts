@@ -1,8 +1,9 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { buildRoundTrips, type Execution, type ProfitCalcMethod } from "@luxalgo/journal-core";
+import { buildRoundTrips, type ProfitCalcMethod } from "@luxalgo/journal-core";
 import { db, executions, trades, accounts } from "@/db";
 import { getMultipliers, getJournalDefaults } from "./settings";
 import { defaultRisk } from "@/lib/journal-defaults";
+import { executionInputsOf } from "./execution-inputs";
 
 /**
  * Rebuild the materialized round trips for an account from its executions.
@@ -15,23 +16,12 @@ export const rebuildAccount = (accountId: string): void => {
   if (!account) return;
 
   const rows = db.select().from(executions).where(eq(executions.accountId, accountId)).all();
-  const executionInputs: Execution[] = rows.map((row) => ({
-    id: row.id,
-    accountId: row.accountId,
-    symbol: row.symbol,
-    side: row.side,
-    quantity: row.quantity,
-    price: row.price,
-    fee: row.fee,
-    executedAt: row.executedAt,
-    assetClass: (row.assetClass ?? undefined) as Execution["assetClass"],
-    source: row.source,
-    importMetadata: row.importMetadataJson ? JSON.parse(row.importMetadataJson) : undefined,
-  }));
+  const executionInputs = executionInputsOf(rows);
 
   const trips = buildRoundTrips(executionInputs, {
     method: account.profitCalcMethod as ProfitCalcMethod,
     multipliers: getMultipliers(),
+    captureExposure: false,
   });
   const obsolete = new Set(
     db

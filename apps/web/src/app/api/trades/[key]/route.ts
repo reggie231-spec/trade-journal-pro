@@ -1,4 +1,4 @@
-import { tradeRisk, tradeR, plannedR } from "@luxalgo/journal-core";
+import { tradeRisk, tradeR, plannedR, reviewFlags } from "@luxalgo/journal-core";
 import { eq } from "drizzle-orm";
 import { db, trades, playbooks, accounts } from "@/db";
 import { bad, handler, ok, requireValue } from "@/server/api";
@@ -6,6 +6,7 @@ import { deleteExecutionsForTrades, listExecutions } from "@/server/executions";
 import { nowIso } from "@/server/ids";
 import { getTradeByKey, rowToTrade } from "@/server/trades-query";
 import { getTimeZone } from "@/server/settings";
+import { tradeExposure } from "@/server/trade-exposure";
 
 type Params = { params: Promise<{ key: string }> };
 
@@ -21,6 +22,8 @@ export const GET = handler(async (_request: Request, { params }: Params) => {
       ...row,
       status: trade.status,
       riskAmount: tradeRisk(trade),
+      ...tradeExposure(trade),
+      reviewFlags: reviewFlags(trade),
       realizedR: tradeR(trade),
       plannedR: plannedR(trade),
       contractMultiplier: trade.contractMultiplier ?? null,

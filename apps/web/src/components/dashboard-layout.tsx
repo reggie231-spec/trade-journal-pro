@@ -34,6 +34,7 @@ import { DashboardCustomizer } from "@/components/dashboard-customizer";
 import { DashboardSavedLayouts } from "@/components/dashboard-saved-layouts";
 import {
   DASHBOARD_LAYOUT_KEY,
+  essentialDashboardArrangement,
   balancedDashboardSpans,
   moveDashboardCard,
   normalizeArrangement,
@@ -100,7 +101,7 @@ const dropAnimation: DropAnimation = {
 export function DashboardLayout({ widgets }: { widgets: Widget[] }) {
   const idsKey = JSON.stringify(widgets.map((widget) => widget.id));
   const ids = useMemo(() => JSON.parse(idsKey) as string[], [idsKey]);
-  const initial = useMemo(() => normalizeArrangement(null, ids), [ids]);
+  const initial = useMemo(() => essentialDashboardArrangement(ids), [ids]);
   const [state, setState] = useState<DashboardPreferences>({ current: initial, layouts: {} });
   const stateRef = useRef(state);
   const [ready, setReady] = useState(false);
@@ -142,7 +143,8 @@ export function DashboardLayout({ widgets }: { widgets: Widget[] }) {
       // blocking until every card and chart has rendered.
       startTransition(() => {
         try {
-          const next = readDashboardPreferences(localStorage.getItem(DASHBOARD_LAYOUT_KEY), ids);
+          const saved = localStorage.getItem(DASHBOARD_LAYOUT_KEY);
+          const next = saved ? readDashboardPreferences(saved, ids) : { current: initial, layouts: {} };
           stateRef.current = next;
           setState(next);
           setError("");
@@ -161,7 +163,7 @@ export function DashboardLayout({ widgets }: { widgets: Widget[] }) {
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
-  }, [ids]);
+  }, [ids, initial]);
 
   function update(
     change: (previous: DashboardPreferences) => DashboardPreferences,
@@ -345,7 +347,7 @@ export function DashboardLayout({ widgets }: { widgets: Widget[] }) {
           onRestore={() =>
             update(
               (previous) => ({ ...previous, current: initial }),
-              "Original card order restored. All cards are shown.",
+              "Essential dashboard restored.",
             )
           }
         />
@@ -490,5 +492,40 @@ function SortableCard({
         <div className="min-w-0 flex-1 [&_[data-slot=card-header]]:pl-9">{widget.content}</div>
       </div>
     </section>
+  );
+}
+
+/** The default trading workspace. Detailed customization is still available. */
+export function JournalDashboard({ widgets }: { widgets: Widget[] }) {
+  const [customize, setCustomize] = useState(false);
+  const byId = new Map(widgets.map((widget) => [widget.id, widget.content]));
+  const show = (id: number) => byId.get("widget-" + id);
+  return (
+    <>
+      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-2 px-5 pt-5">
+        <div>
+          <p className="text-lg font-semibold tracking-tight">Trading overview</p>
+          <p className="text-xs text-muted-foreground">Review your performance, risk and recent trades.</p>
+        </div>
+        <Button type="button" size="sm" variant="outline" onClick={() => setCustomize(value => !value)}>
+          {customize ? "Back to overview" : "Customize dashboard"}
+        </Button>
+      </div>
+      {customize ? <DashboardLayout widgets={widgets} /> : (
+        <div className="journal-focus-layout space-y-3">
+          <div className="journal-focus-metrics">
+            {[0,1,2,4,12,10].map(id => <div key={id} className="min-w-0">{show(id)}</div>)}
+          </div>
+          <div className="journal-focus-main">
+            <div className="journal-focus-chart-stack">{show(6)}{show(7)}</div>
+            <div className="min-w-0">{show(8)}</div>
+          </div>
+          <div className="journal-focus-activity">
+            <div className="min-w-0">{show(9)}</div>
+            <div className="min-w-0">{show(15)}</div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

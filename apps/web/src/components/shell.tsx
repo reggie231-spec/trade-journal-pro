@@ -22,10 +22,10 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { LuxAlgoMark } from "@/components/luxalgo-mark";
 import { PrivacyToggle } from "./privacy";
 import { ThemeToggle } from "./theme";
 import { PageTransition } from "./page-transition";
@@ -34,19 +34,22 @@ import { HoverHint } from "./ui/tooltip";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/journal", label: "Daily journal", icon: NotebookPen },
   { href: "/trades", label: "Trades", icon: ListOrdered },
-  { href: "/reports", label: "Reports", icon: BarChart3 },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/journal", label: "Daily review", icon: NotebookPen },
+  { href: "/reports", label: "Performance", icon: BarChart3 },
+  { href: "/playbooks", label: "Strategies", icon: BookOpen },
+] as const;
+
+const NAV_MORE = [
   { href: "/prop-firms", label: "Prop firms", icon: Landmark },
   { href: "/notebook", label: "Notebook", icon: BookText },
-  { href: "/playbooks", label: "Playbooks", icon: BookOpen },
   { href: "/progress", label: "Progress", icon: ListChecks },
   { href: "/missed", label: "Missed trades", icon: BookmarkPlus },
 ] as const;
 
 const NAV_SETUP = [
-  { href: "/import", label: "Import", icon: Import },
+  { href: "/import", label: "Connect / import", icon: Import },
   { href: "/accounts", label: "Accounts", icon: Wallet },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
@@ -154,10 +157,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         if ((event.target as HTMLElement).closest("a")) setMenuOpen(false);
       }}
     >
+      {!collapsed && <Link href="/import" className="journal-connect-action mb-4 flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold"><Plus className="h-4 w-4" /> Add trades</Link>}
+      {!collapsed && <p className="journal-nav-section px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest">Journal</p>}
       {NAV.map(({ href, label, icon }) => (
         <NavLink
           key={href}
-          href={href === "/prop-firms" ? href : filterQuery.size ? `${href}?${filterQuery}` : href}
+          href={filterQuery.size ? `${href}?${filterQuery}` : href}
           label={label}
           icon={icon}
           collapsed={collapsed}
@@ -165,6 +170,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         />
       ))}
       <div className="!my-3 border-t" />
+      {!collapsed && <p className="journal-nav-section px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest">Manage</p>}
       {NAV_SETUP.map(({ href, label, icon }) => (
         <NavLink
           key={href}
@@ -175,6 +181,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
           active={pathname.startsWith(href)}
         />
       ))}
+      <details className="mt-3 border-t pt-2" open={collapsed || NAV_MORE.some(item => pathname.startsWith(item.href)) || undefined}>
+        <summary className="cursor-pointer rounded-md px-2.5 py-2 text-xs text-muted-foreground hover:bg-accent" aria-label="More tools">
+          {collapsed ? "…" : "More tools"}
+        </summary>
+        {NAV_MORE.map(({ href, label, icon }) => (
+          <NavLink key={href} href={href === "/prop-firms" ? href : filterQuery.size ? `${href}?${filterQuery}` : href}
+            label={label} icon={icon} collapsed={collapsed} active={pathname.startsWith(href)} />
+        ))}
+      </details>
     </nav>
   );
   const footer = (
@@ -182,13 +197,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div>
         Open source ·{" "}
         <a
-          href="https://github.com/LuxAlgo/trade-journal"
+          href="https://github.com/reggie231-spec/trade-journal-pro"
           className="underline underline-offset-2 hover:text-foreground"
           target="_blank"
           rel="noreferrer"
         >
           GitHub
         </a>
+      </div>
+      <div>
+        Based on{" "}
+        <a
+          href="https://github.com/LuxAlgo/trade-journal"
+          className="underline underline-offset-2 hover:text-foreground"
+          target="_blank"
+          rel="noreferrer"
+        >
+          LuxAlgo Trade Journal
+        </a>
+        {" "}· MIT
       </div>
       <div>Not investment advice.</div>
     </div>
@@ -214,9 +241,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               aria-describedby={undefined}
             >
               <div className="flex h-14 shrink-0 items-center gap-2.5 border-b px-4">
-                <LuxAlgoMark className="h-[18px] w-5" />
+                <BarChart3 className="h-[18px] w-5" />
                 <DialogPrimitive.Title className="text-sm font-semibold">
-                  Trade Journal
+                  Trade Journal Pro
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Close asChild>
                   <Button
@@ -241,22 +268,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
           href="/"
           className="mr-auto flex min-w-0 items-center gap-2 text-sm font-semibold tracking-tight"
         >
-          <LuxAlgoMark className="hidden h-4 w-[18px] shrink-0 min-[380px]:block" />
-          <span className="truncate">Trade Journal</span>
+          <BarChart3 className="hidden h-4 w-[18px] shrink-0 min-[380px]:block" />
+          <span className="truncate">Trade Journal Pro</span>
         </Link>
         <PrivacyToggle compact />
         <ThemeToggle iconOnly />
       </header>
       <aside
-        className="journal-desktop-sidebar sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card/50 lg:flex"
+        className="journal-desktop-sidebar sticky top-0 hidden h-dvh shrink-0 flex-col border-r lg:flex"
         data-collapsed={sidebarCollapsed}
         data-ready={sidebarReady}
       >
         <div className="journal-sidebar-header relative flex h-14 shrink-0 items-center border-b">
           <Link href="/" className="journal-sidebar-home flex h-full min-w-0 items-center gap-2.5">
-            <LuxAlgoMark className="h-[18px] w-5 shrink-0" />
-            <span className="journal-sidebar-brand-label text-sm font-semibold tracking-tight">
-              Trade Journal
+            <BarChart3 className="h-[18px] w-5 shrink-0" />
+            <span className="journal-sidebar-brand-label text-sm font-bold tracking-tight">
+              Trade Journal Pro
             </span>
           </Link>
           <Button

@@ -15,6 +15,9 @@ import { FilterFields, Field, fieldClass } from "@/components/filter-fields";
 import { ReviewExport } from "@/components/review-export";
 import { AskJournal } from "@/components/ask-journal";
 import { ReportOverview } from "@/components/report-overview";
+import { SessionReport } from "@/components/session-report";
+import { WhatIfReport } from "@/components/what-if-report";
+import { BacktestReport } from "@/components/backtest-report";
 import { MonetaryValue, usePrivacy } from "@/components/privacy";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -266,7 +269,7 @@ export default function ReportsPage() {
 function Reports() {
   const { query, values } = useFilters();
   const [mode, setMode] = useState<
-      "overview" | "trends" | "explorer" | "breakdown" | "cross" | "compare"
+      "overview" | "trends" | "explorer" | "breakdown" | "cross" | "compare" | "sessions" | "what-if" | "backtest"
     >("overview"),
     [primary, setPrimary] = useState<Dimension>("symbol"),
     [secondary, setSecondary] = useState<Dimension>("weekday");
@@ -278,18 +281,17 @@ function Reports() {
   const multi = (data?.currencies.length ?? 0) > 1;
   return (
     <div>
-      <FilterBar title="Reports" />
+      <FilterBar title="Performance" />
       <div className="space-y-4 p-4">
-        <AskJournal />
+        <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">Ask AI about your trading (optional)</summary><div className="mt-3"><AskJournal /></div></details>
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
               ["overview", "Overview"],
-              ["trends", "Performance trends"],
-              ["explorer", "Trade explorer"],
-              ["breakdown", "Breakdowns"],
-              ["cross", "Cross-analysis"],
-              ["compare", "Compare groups"],
+              ["trends", "Trends"],
+              ["breakdown", "By strategy / symbol"],
+              ["sessions", "Sessions"],
+              ["backtest", "Backtesting"],
             ] as const
           ).map(([key, name]) => (
             <Button
@@ -302,10 +304,31 @@ function Reports() {
               {name}
             </Button>
           ))}
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            More analysis
+            <select aria-label="More analysis" className="h-8 rounded-md border bg-background px-2 text-sm"
+              value={["what-if", "explorer", "cross", "compare"].includes(mode) ? mode : ""}
+              onChange={event => {
+                const value = event.target.value;
+                if (value === "what-if" || value === "explorer" || value === "cross" || value === "compare") setMode(value);
+              }}>
+              <option value="" disabled>Choose…</option>
+              <option value="what-if">What-if review</option>
+              <option value="explorer">Trade explorer</option>
+              <option value="cross">Cross-analysis</option>
+              <option value="compare">Compare groups</option>
+            </select>
+          </label>
         </div>
         <div key={mode} className="journal-report-section space-y-4" data-report-section={mode}>
           {mode === "overview" ? (
             <ReportOverview query={query} filters={values} />
+          ) : mode === "backtest" ? (
+            <BacktestReport />
+          ) : mode === "what-if" ? (
+            <WhatIfReport key={query} query={query} />
+          ) : mode === "sessions" ? (
+            <SessionReport key={query} query={query} />
           ) : mode === "trends" ? (
             <PerformanceTrendsReport key={query} query={query} />
           ) : mode === "explorer" ? (

@@ -8,6 +8,8 @@ services:
     environment:
       # Optional: require a password (recommended when exposed beyond localhost)
       # JOURNAL_PASSWORD: change-me
+      # Optional independent signing secret; use a stable random value.
+      # JOURNAL_SESSION_SECRET: change-me-too
       # Optional: stable encryption secret for broker credentials at rest
       # JOURNAL_SECRET: change-me-too
       JOURNAL_DATA_DIR: /data

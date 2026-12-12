@@ -138,3 +138,9 @@ export function moveDashboardCard(
     order: layout.order.map((id) => (layout.hidden.includes(id) ? id : visible[index++]!)),
   };
 }
+
+/** Default to actionable metrics; existing saved layouts remain unchanged. */
+export function essentialDashboardArrangement(ids: string[]): DashboardArrangement {
+  const essentials = [0, 1, 2, 4, 12, 10, 6, 8, 9].map(id => "widget-" + id);
+  return normalizeArrangement({order: essentials, hidden: ids.filter(id => !essentials.includes(id))}, ids);
+}

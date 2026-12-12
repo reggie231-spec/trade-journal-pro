@@ -4,6 +4,8 @@ import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileUp, Landmark, PencilLine } from "lucide-react";
 import { AccountPicker } from "@/components/account-picker";
+import { Mt5Connect } from "@/components/mt5-connect";
+import { Mt5CloudConnect } from "@/components/mt5-cloud-connect";
 import { ManualTradeEntry } from "@/components/manual-trade-entry";
 import { FilterBar } from "@/components/filter-bar";
 import { Badge } from "@/components/ui/badge";
@@ -86,9 +88,9 @@ function ImportView() {
   const router = useRouter();
   return (
     <div>
-      <FilterBar title="Import trades" />
+      <FilterBar title="Connect or import trades" />
       <div className="mx-auto max-w-3xl p-4">
-        <Tabs defaultValue="file">
+        <Tabs defaultValue="sync">
           <TabsList>
             <TabsTrigger value="file" className="max-sm:px-2 max-sm:text-xs">
               <FileUp className="mr-1.5 hidden h-4 w-4 min-[420px]:block" />
@@ -107,7 +109,14 @@ function ImportView() {
             <FileImport />
           </TabsContent>
           <TabsContent value="sync">
-            <BrokerConnect />
+            <div className="space-y-4">
+              <Mt5CloudConnect />
+              <BrokerConnect />
+              <details className="rounded-lg border p-3">
+                <summary className="cursor-pointer text-sm font-medium">Alternative: local MT5 terminal bridge</summary>
+                <div className="mt-3"><Mt5Connect /></div>
+              </details>
+            </div>
           </TabsContent>
           <TabsContent value="manual">
             <Card>
@@ -719,7 +728,7 @@ function BrokerConnect() {
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const broker = data?.brokers.find((b) => b.id === brokerId) ?? null;
+  const broker = data?.brokers?.find((b) => b.id === brokerId) ?? null;
 
   const connect = async () => {
     if (!broker) return;
@@ -767,7 +776,7 @@ function BrokerConnect() {
               <SelectValue placeholder="Choose a broker" />
             </SelectTrigger>
             <SelectContent>
-              {data?.brokers.map((b) => (
+              {data?.brokers?.map((b) => (
                 <SelectItem key={b.id} value={b.id}>
                   {b.displayName}
                 </SelectItem>

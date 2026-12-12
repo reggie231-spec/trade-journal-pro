@@ -27,7 +27,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "min-w-0 break-words text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground",
+        "min-w-0 break-words text-xs font-semibold text-muted-foreground",
         className,
       )}
       {...props}

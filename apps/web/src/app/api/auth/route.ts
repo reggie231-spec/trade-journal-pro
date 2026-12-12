@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { AUTH_COOKIE, passwordConfigured, sessionToken, verifyPassword } from "@/server/auth";
+import { AUTH_COOKIE, passwordConfigured, SESSION_MAX_AGE, sessionToken, verifyPassword } from "@/server/auth";
 import { bad, handler, ok } from "@/server/api";
 
 export const POST = handler(
@@ -12,9 +12,9 @@ export const POST = handler(
     jar.set(AUTH_COOKIE, sessionToken(), {
       httpOnly: true,
       sameSite: "lax",
-      secure: new URL(request.url).protocol === "https:",
+      secure: process.env.JOURNAL_HOSTED === "1" || new URL(request.url).protocol === "https:",
       path: "/",
-      maxAge: 60 * 60 * 24 * 30,
+      maxAge: SESSION_MAX_AGE,
     });
     return ok({ authenticated: true });
   },

@@ -49,22 +49,45 @@ export function tradeRisk(trade: AnnotatedTrade): number | null {
   const multiplier =
     trade.contractMultiplier ??
     (["futures", "option", "cfd", "forex"].includes(trade.assetClass ?? "") ? null : 1);
-  if (stop == null || multiplier == null || multiplier <= 0 || trade.quantity <= 0) return null;
+  if (
+    stop == null ||
+    multiplier == null ||
+    !Number.isFinite(stop) ||
+    !Number.isFinite(multiplier) ||
+    !Number.isFinite(trade.avgEntry) ||
+    !Number.isFinite(trade.quantity) ||
+    multiplier <= 0 ||
+    trade.quantity <= 0
+  )
+    return null;
   const distance = (trade.avgEntry - stop) * (trade.direction === "long" ? 1 : -1);
-  return distance > 0 ? distance * trade.quantity * multiplier : null;
+  const risk = distance * trade.quantity * multiplier;
+  return Number.isFinite(risk) && risk > 0 ? risk : null;
 }
 export function tradeR(trade: AnnotatedTrade): number | null {
   const risk = tradeRisk(trade);
-  return risk && trade.status !== "open" ? trade.netPnl / risk : null;
+  if (risk === null || trade.status === "open" || !Number.isFinite(trade.netPnl)) return null;
+  const r = trade.netPnl / risk;
+  return Number.isFinite(r) ? r : null;
 }
 export function plannedR(trade: AnnotatedTrade): number | null {
   const stop = trade.annotations?.stopLoss;
   const target = trade.annotations?.profitTarget;
-  if (stop == null || target == null) return null;
+  if (
+    stop == null ||
+    target == null ||
+    !Number.isFinite(stop) ||
+    !Number.isFinite(target) ||
+    !Number.isFinite(trade.avgEntry)
+  )
+    return null;
   const sign = trade.direction === "long" ? 1 : -1;
   const risk = (trade.avgEntry - stop) * sign;
   const reward = (target - trade.avgEntry) * sign;
-  return risk > 0 && reward >= 0 ? reward / risk : null;
+  if (!Number.isFinite(risk) || !Number.isFinite(reward) || risk <= 0 || reward < 0)
+    return null;
+  const r = reward / risk;
+  return Number.isFinite(r) ? r : null;
 }
 const partsCache = new Map<string, Intl.DateTimeFormat>();
 export function clockTime(iso: string, timeZone: string): string {

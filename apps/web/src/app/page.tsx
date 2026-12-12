@@ -9,7 +9,7 @@ import type {
   EquityPoint,
   TradeMetrics,
 } from "@luxalgo/journal-core";
-import { dayKeyOf, relativeDrawdownCurve } from "@luxalgo/journal-core";
+import { dayKeyOf, relativeDrawdownCurve, winRateInterval } from "@luxalgo/journal-core";
 import { CurrencyNotice } from "@/components/currency-notice";
 import type { CurrencyScope } from "@/lib/currencies";
 import { CalendarPnl } from "@/components/calendar-pnl";
@@ -33,7 +33,8 @@ import {
 } from "lucide-react";
 import { FilterBar, useFilters } from "@/components/filter-bar";
 import { AddTradeDialog } from "@/components/add-trade-dialog";
-import { DashboardLayout } from "@/components/dashboard-layout";
+import { JournalDashboard } from "@/components/dashboard-layout";
+import { Mt5DashboardStatus } from "@/components/mt5-dashboard-status";
 import { MonetaryValue } from "@/components/privacy";
 import { Pnl } from "@/components/pnl";
 import { Badge } from "@/components/ui/badge";
@@ -93,12 +94,13 @@ export default function DashboardPage() {
 }
 
 function Dashboard() {
-  const { query } = useFilters();
+  const { query, accounts } = useFilters();
   const { data, loading, error, refresh } = useApi<StatsPayload>(`/api/stats?${query}`);
 
   return (
     <>
       <FilterBar title="Dashboard" actions={<AddTradeDialog onSaved={refresh} />} />
+      <Mt5DashboardStatus accountIds={accounts} onSynced={refresh} />
       <DashboardContent
         data={data}
         loading={loading}
@@ -181,12 +183,13 @@ function DashboardContent({
   const { metrics: m, edgeScore } = data;
   if (!m || !edgeScore) return null;
   const currency = data.currencyScope.currency ?? "USD";
+  const winEvidence = winRateInterval(m.wins, m.closedTrades);
 
   if (m.totalTrades === 0)
     return query ? (
       <div>
         <p className="p-12 text-center text-sm text-muted-foreground">
-          No trades match these filters. Clear or adjust Filters to see more results.
+          No trades to display yet. If you just connected MT5, history will appear after the first successful sync. Otherwise, adjust your filters.
         </p>
       </div>
     ) : (
@@ -223,7 +226,7 @@ function DashboardContent({
   return (
     <>
       <CurrencyNotice scope={data.currencyScope} />
-      <DashboardLayout
+      <JournalDashboard
         widgets={[
           {
             id: "widget-0",
@@ -283,6 +286,11 @@ function DashboardContent({
                     <div>{m.wins} W</div>
                     <div>{m.breakevens} BE</div>
                     <div>{m.losses} L</div>
+                    {winEvidence && (
+                      <div className="mt-1" title="Approximate 95% Wilson interval, assuming independent trades with stable win probability. Not a profitability forecast.">
+                        95% interval: {fmtPercent(winEvidence.lower)}–{fmtPercent(winEvidence.upper)}
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -812,7 +820,7 @@ function EmptyState() {
   };
   return (
     <div>
-      <div className="flex flex-col items-center justify-center gap-3 px-4 py-24 text-center">
+      <div className="flex flex-col items-center justify-center gap-3 mx-auto my-4 max-w-3xl rounded-xl border bg-card px-4 py-12 text-center">
         <h2 className="text-xl font-semibold">Your journal is empty</h2>
         <p className="max-w-md text-sm text-muted-foreground">
           Connect a broker for automatic sync, upload a statement from 10+ platforms (including your
@@ -823,7 +831,7 @@ function EmptyState() {
             href="/import"
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
-            Import your first trades
+            Connect trading account
           </Link>
           <button
             onClick={loadDemo}

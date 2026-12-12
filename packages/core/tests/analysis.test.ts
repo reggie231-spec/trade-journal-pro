@@ -41,6 +41,49 @@ describe("risk and filtering preserve the meaning of trade data", () => {
     expect(tradeRisk({ ...t, annotations: { stopLoss: 5001 } })).toBeNull();
     expect(tradeR({ ...t, status: "open" })).toBeNull();
   });
+  it("rejects non-finite risk inputs", () => {
+    const t = sample();
+    expect(tradeRisk({ ...t, quantity: Infinity })).toBeNull();
+    expect(tradeRisk({ ...t, quantity: NaN })).toBeNull();
+    expect(tradeRisk({ ...t, contractMultiplier: Infinity })).toBeNull();
+    expect(tradeRisk({ ...t, avgEntry: Infinity })).toBeNull();
+    expect(tradeRisk({ ...t, annotations: { stopLoss: -Infinity } })).toBeNull();
+  });
+  it("rejects risk arithmetic overflow and underflow", () => {
+    const t = sample();
+    expect(tradeRisk({ ...t, quantity: Number.MAX_VALUE })).toBeNull();
+    expect(
+      tradeRisk({
+        ...t,
+        quantity: Number.MIN_VALUE,
+        contractMultiplier: Number.MIN_VALUE,
+      }),
+    ).toBeNull();
+  });
+  it("rejects non-finite realized returns while preserving zero and negative R", () => {
+    const t = sample();
+    expect(tradeR({ ...t, netPnl: Infinity })).toBeNull();
+    expect(tradeR({ ...t, netPnl: NaN })).toBeNull();
+    expect(tradeR({ ...t, netPnl: 0 })).toBe(0);
+    expect(tradeR({ ...t, netPnl: -500 })).toBe(-1);
+  });
+  it("rejects non-finite planned returns while preserving zero reward", () => {
+    const t = sample();
+    expect(plannedR({ ...t, annotations: { stopLoss: 4995, profitTarget: Infinity } })).toBeNull();
+    expect(plannedR({ ...t, annotations: { stopLoss: -Infinity, profitTarget: 5015 } })).toBeNull();
+    expect(plannedR({ ...t, annotations: { stopLoss: 4995, profitTarget: 5000 } })).toBe(0);
+  });
+  it("rejects overflow in the realized and planned R quotients", () => {
+    const t = sample();
+    expect(tradeR({ ...t, quantity: 0.001, netPnl: Number.MAX_VALUE })).toBeNull();
+    expect(
+      plannedR({
+        ...t,
+        avgEntry: 0,
+        annotations: { stopLoss: -0.001, profitTarget: Number.MAX_VALUE },
+      }),
+    ).toBeNull();
+  });
   it("handles short risk and reward direction", () => {
     const t = {
       ...sample(),

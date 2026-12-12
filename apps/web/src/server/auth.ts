@@ -1,18 +1,23 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
-
-/**
- * Single-user auth, optional by design: it's your journal on your box. Set
- * JOURNAL_PASSWORD to require a login; the session cookie is an HMAC of the
- * password so rotating the password invalidates sessions.
- */
-export const AUTH_COOKIE = "journal_session";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { parseSessionToken, SESSION_MAX_AGE, sessionSigningKey } from "../lib/session-token";
+export { AUTH_COOKIE, SESSION_MAX_AGE } from "../lib/session-token";
 
 export const passwordConfigured = (): boolean => Boolean(process.env.JOURNAL_PASSWORD);
 
-export const sessionToken = (): string =>
-  createHmac("sha256", process.env.JOURNAL_PASSWORD ?? "")
-    .update("session-v1")
+const sign = (payload: string): string =>
+  createHmac(
+    "sha256",
+    sessionSigningKey(process.env.JOURNAL_PASSWORD ?? "", process.env.JOURNAL_SESSION_SECRET ?? ""),
+  )
+    .update(payload)
     .digest("hex");
+
+/** Each login has its own random nonce and a server-enforced expiration. */
+export const sessionToken = (): string => {
+  const expires = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE;
+  const payload = `v2.${expires}.${randomBytes(16).toString("hex")}`;
+  return `${payload}.${sign(payload)}`;
+};
 
 export const verifyPassword = (candidate: string): boolean => {
   const expected = Buffer.from(process.env.JOURNAL_PASSWORD ?? "", "utf8");
@@ -22,8 +27,9 @@ export const verifyPassword = (candidate: string): boolean => {
 
 export const verifySession = (token: string | undefined): boolean => {
   if (!passwordConfigured()) return true;
-  if (!token) return false;
-  const expected = Buffer.from(sessionToken(), "utf8");
-  const given = Buffer.from(token, "utf8");
+  const parsed = parseSessionToken(token);
+  if (!parsed) return false;
+  const expected = Buffer.from(sign(parsed.payload), "hex");
+  const given = Buffer.from(parsed.signature, "hex");
   return expected.length === given.length && timingSafeEqual(expected, given);
 };

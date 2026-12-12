@@ -2,6 +2,7 @@ import type {
   Execution,
   ExitAttribution,
   ProfitCalcMethod,
+  PositionExposurePoint,
   RoundTrip,
   TradeDirection,
 } from "./types";
@@ -11,6 +12,8 @@ const FLAT_EPS = 1e-9;
 
 export interface BuildRoundTripsOptions {
   method?: ProfitCalcMethod;
+  /** Disable snapshots when materializing rows that do not persist exposure history. */
+  captureExposure?: boolean;
   /**
    * Per-symbol contract multiplier (futures point value, option contract size).
    * P&L for a matched chunk is (priceDiff × qty × multiplier). Defaults to 1.
@@ -28,6 +31,8 @@ interface OpenCycle {
   openedAt: string;
   lots: OpenLot[];
   entryQuantity: number;
+  peakOpenQuantity: number;
+  positionExposure: PositionExposurePoint[];
   entryNotional: number;
   exitQuantity: number;
   exitNotional: number;
@@ -41,6 +46,19 @@ interface OpenCycle {
 const sum = (values: number[]): number => values.reduce((total, v) => total + v, 0);
 
 const openQuantityOf = (cycle: OpenCycle): number => sum(cycle.lots.map((lot) => lot.quantity));
+
+/** Record remaining cost basis after matching, without changing P&L attribution. */
+const recordExposure = (cycle: OpenCycle, executedAt: string): void => {
+  let openQuantity = 0;
+  let openEntryNotional = 0;
+  for (const lot of cycle.lots) {
+    openQuantity += lot.quantity;
+    openEntryNotional += lot.quantity * lot.price;
+  }
+  if (openQuantity <= FLAT_EPS) return;
+  cycle.peakOpenQuantity = Math.max(cycle.peakOpenQuantity, openQuantity);
+  cycle.positionExposure.push({ executedAt, openQuantity, openEntryNotional });
+};
 
 /**
  * Consume `quantity` from the cycle's open lots under the given method and
@@ -111,6 +129,9 @@ const finalizeCycle = (
     closedAt: isOpen ? undefined : closedAt,
     quantity: cycle.entryQuantity,
     openQuantity: isOpen ? openQuantity : 0,
+    ...(cycle.positionExposure.length > 0
+      ? { peakOpenQuantity: cycle.peakOpenQuantity, positionExposure: cycle.positionExposure }
+      : {}),
     avgEntry: cycle.entryQuantity > 0 ? cycle.entryNotional / cycle.entryQuantity : 0,
     avgExit: cycle.exitQuantity > 0 ? cycle.exitNotional / cycle.exitQuantity : undefined,
     grossPnl: cycle.grossPnl,
@@ -192,6 +213,8 @@ export const buildRoundTrips = (
             openedAt: execution.executedAt,
             lots: [],
             entryQuantity: 0,
+            peakOpenQuantity: 0,
+            positionExposure: [],
             entryNotional: 0,
             exitQuantity: 0,
             exitNotional: 0,
@@ -220,6 +243,7 @@ export const buildRoundTrips = (
         if (isEntry) {
           const qty = Math.abs(signedQty);
           cycle.lots.push({ quantity: qty, price: execution.price });
+          if (options.captureExposure !== false) recordExposure(cycle, execution.executedAt);
           cycle.entryQuantity += qty;
           cycle.entryNotional += qty * execution.price;
           cycle.fees += feeRemaining;
@@ -229,6 +253,7 @@ export const buildRoundTrips = (
           const openQty = openQuantityOf(cycle);
           const exitQty = Math.min(Math.abs(signedQty), openQty);
           const matchedNotional = consumeLots(cycle, exitQty, method);
+          if (options.captureExposure !== false) recordExposure(cycle, execution.executedAt);
           const exitNotional = exitQty * execution.price;
           const chunkGross =
             execution.importMetadata?.reportedGrossPnl ??
