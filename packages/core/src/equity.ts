@@ -84,7 +84,7 @@ export const dailyCumulativeFromDays = (days: DayStats[]): EquityPoint[] => {
 export interface DrawdownStats {
   /** Deepest peak-to-trough fall of the curve, as a positive number. */
   maxDrawdown: number;
-  /** Fall relative to (initialBalance + peak). Null when the base is not positive. */
+  /** Largest relative fall. Null when no observed point has a positive equity peak. */
   maxDrawdownPct: number | null;
   peak: number;
 }
@@ -119,10 +119,13 @@ export const drawdown = (curve: EquityPoint[], initialBalance = 0): DrawdownStat
   for (const point of curve) {
     if (point.cumNetPnl > peak) peak = point.cumNetPnl;
     const dd = peak - point.cumNetPnl;
-    if (dd > maxDrawdown) {
-      maxDrawdown = dd;
-      const base = initialBalance + peak;
-      maxDrawdownPct = base > 0 ? dd / base : null;
+    if (dd > maxDrawdown) maxDrawdown = dd;
+
+    // Monetary and percentage drawdowns can peak at different points.
+    const base = initialBalance + peak;
+    if (base > 0) {
+      const pct = dd / base;
+      if (maxDrawdownPct === null || pct > maxDrawdownPct) maxDrawdownPct = pct;
     }
   }
   return { maxDrawdown, maxDrawdownPct, peak };
