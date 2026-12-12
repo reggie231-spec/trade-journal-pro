@@ -28,8 +28,9 @@ export function Mt5CloudConnect() {
       let result = await postJson<{ id?: string; provisioning?: boolean; retryAfterMs?: number; message?: string }>("/api/mt5/cloud",body);
       // Retry only explicit provider-pending responses, never invalid credentials.
       for (let attempt=0; body.action === "create" && result.provisioning && attempt<4; attempt++) {
-        const delay = Math.max(5000,Math.min(300000,result.retryAfterMs ?? 60000));
-        setMessage("Broker is verifying your connection. Retrying automatically…");
+        const delay = Math.max(5000,result.retryAfterMs ?? 60000);
+        if (delay > 300000) throw new Error("Provider requested a longer cooldown. Try again later; the broker request is retained.");
+        setMessage("MetaApi is preparing your broker server. Retrying in " + Math.ceil(delay/1000) + " seconds…");
         await new Promise<void>(resolve => window.setTimeout(resolve,delay));
         result = await postJson("/api/mt5/cloud",body);
       }

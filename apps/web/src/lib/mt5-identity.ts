@@ -30,5 +30,5 @@ export class Mt5ProvisioningPending extends Error {
 }
 export function provisioningRetryMs(header: string | null, now = Date.now()) {
   const seconds = header && /^\d+$/.test(header) ? Number(header) * 1000 : header ? Date.parse(header) - now : NaN;
-  return Number.isFinite(seconds) ? Math.min(300000, Math.max(5000, seconds)) : 60000;
+  return Number.isFinite(seconds) ? Math.max(5000, seconds) : 60000;
 }

@@ -13,6 +13,7 @@ interface SyncStatus {
   login: string;
   disconnected: boolean;
   verified: boolean;
+  verifiedAt?: string | null;
   lastSyncAt: string | null;
   auto: boolean;
   syncing: boolean;
@@ -24,7 +25,7 @@ export function Mt5DashboardStatus({ accountIds, onSynced }: { accountIds: strin
   const previous = useRef<string | null>(null);
   const selected = accountIds?.split(",").map(id => id.trim());
   const rows = (data?.accounts ?? []).filter(row => !selected || selected.includes(row.id));
-  const initial = rows.some(row => row.auto && !row.lastSyncAt);
+  const initial = rows.some(row => row.auto && (!row.verified || !row.lastSyncAt));
   const auto = rows.some(row => row.auto || row.syncing);
   const version = rows.map(row => row.id + ":" + (row.lastSyncAt ?? "")).sort().join("|");
   useEffect(() => {
@@ -38,7 +39,7 @@ export function Mt5DashboardStatus({ accountIds, onSynced }: { accountIds: strin
   }, [data, version, onSynced, rows]);
   useEffect(() => {
     if (!auto && !error) return;
-    const timer = window.setInterval(refresh, initial ? 5000 : 15000);
+    const timer = window.setInterval(refresh, initial ? 3000 : 15000);
     return () => window.clearInterval(timer);
   }, [auto, initial, error, refresh]);
   if (!rows.length) return null;
@@ -48,8 +49,8 @@ export function Mt5DashboardStatus({ accountIds, onSynced }: { accountIds: strin
         {row.syncing || (!row.lastSyncAt && row.auto && !row.error) ? <RefreshCw className="h-4 w-4 animate-spin text-primary" /> : row.error ? <AlertCircle className="h-4 w-4 text-destructive" /> : <CheckCircle2 className="h-4 w-4 text-muted-foreground" />}
         <BrokerLogo server={row.server} broker={row.brokerName} />
         <div className="min-w-0 flex-1">
-          <p className="font-medium">{row.brokerName} · {row.login} · {row.disconnected ? "Disconnected" : row.syncing ? "Importing trades…" : row.error ? "Sync needs attention" : row.verified && row.auto ? "Connected" : !row.auto ? "Sync paused" : "Connecting to MT5…"}</p>
-          <p className="text-xs text-muted-foreground">{row.disconnected ? "Saved trade history is available. Reconnect to resume updates." : row.error && !row.syncing ? row.error : row.lastSyncAt ? "Last successful sync: " + new Date(row.lastSyncAt).toLocaleString() : "You can use the dashboard while your history imports. Trades will appear automatically."}</p>
+          <p className="font-medium">{row.brokerName} · {row.login} · {row.disconnected ? "Disconnected" : row.verified && row.syncing ? "Connected · Importing history…" : row.error ? "Sync needs attention" : !row.auto ? "Sync paused" : row.verified ? "Connected" : "Connecting to MT5…"}</p>
+          <p className="text-xs text-muted-foreground">{row.disconnected ? "Saved trade history is available. Reconnect to resume updates." : row.error && !row.syncing ? row.error : row.verified && !row.lastSyncAt ? "Read-only broker login verified. Full history is being imported." : row.lastSyncAt ? "Last successful sync: " + new Date(row.lastSyncAt).toLocaleString() : "Waiting for broker verification. History will appear automatically."}</p>
         </div>
         <Link href="/import" className="text-xs font-medium text-primary underline-offset-2 hover:underline">Manage connection</Link>
       </div>

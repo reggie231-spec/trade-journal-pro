@@ -3,7 +3,7 @@ export async function register() {
     const { pollCloud } = await import("./server/mt5-cloud");
     const state = globalThis as typeof globalThis & { __journalMt5Poll?: ReturnType<typeof setInterval> };
     if (!state.__journalMt5Poll) {
-      state.__journalMt5Poll = setInterval(() => { void pollCloud().catch(() => undefined); }, 15000);
+      state.__journalMt5Poll = setInterval(() => { void pollCloud().catch(() => undefined); }, 5000);
       state.__journalMt5Poll.unref();
     }
   }
